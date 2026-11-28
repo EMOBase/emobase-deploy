@@ -61,6 +61,10 @@ sibling portal's `HTTP_PORT` as
 `http://host.docker.internal:<port>/keycloak`. For a remote portal, leave it
 empty; Compose then uses the public URL.
 
+When run interactively, `init.sh` prompts for the client secret and seed
+password without echoing them. Pass `--keycloak-client-secret` and
+`--coco-password` for automation or with `--yes`.
+
 ## Generated values
 
 The species `.env` contains its public/internal URLs, Directus settings,

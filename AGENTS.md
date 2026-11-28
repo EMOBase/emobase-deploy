@@ -10,6 +10,8 @@
   instructions are hidden.
 - The same convention applies to `emobase-infra` and `emobase-portal-deploy`.
   When you change it here, check both siblings in the same pass.
+- A missing `KEYCLOAK_CLIENT_SECRET` or `COCO_PASSWORD` prompts without echo;
+  keep the flags for `--yes` and automation, where prompting is impossible.
 
 ## Keycloak
 

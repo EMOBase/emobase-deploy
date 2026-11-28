@@ -76,6 +76,31 @@ ask() {
   done
 }
 
+# ask_secret VAR "label" FLAG
+# Prompts without echo for a value copied from elsewhere. Flags still win for
+# automation; --yes and non-terminals fail instead of inventing a secret.
+ask_secret() {
+  local var="$1" label="$2" flag="$3" value
+  if [[ -n "${!var:-}" ]]; then
+    return 0
+  fi
+  if [[ "$YES" == true ]]; then
+    fatal "${var} is required with --yes; pass ${flag}"
+  fi
+  if [[ ! -t 0 ]]; then
+    fatal "Cannot ask for ${label}: stdin is not a terminal. Pass ${flag}."
+  fi
+  while true; do
+    read -rsp "${label}: " value
+    echo >&2
+    if [[ -n "$value" ]]; then
+      printf -v "$var" '%s' "$value"
+      return 0
+    fi
+    >&2 echo "❌ ${label} is required."
+  done
+}
+
 # read_value "label" "default" [VALIDATOR] [ERROR]
 # Always prompts, even when the target already has a value, and prints the
 # accepted value to stdout. Used for follow-up questions whose default is
@@ -502,11 +527,9 @@ ask KEYCLOAK_CLIENT_ID "🔑 Keycloak client ID" "" \
   valid_keycloak_name "Keycloak client IDs may only contain letters, digits, dot, underscore and hyphen."
 [[ -n "$KEYCLOAK_CLIENT_ID" ]] \
   || fatal "KEYCLOAK_CLIENT_ID is required; copy it from the portal."
-[[ -n "$KEYCLOAK_CLIENT_SECRET" ]] \
-  || fatal "KEYCLOAK_CLIENT_SECRET is required; copy it from the portal's create-realm output."
+ask_secret KEYCLOAK_CLIENT_SECRET "🔑 Keycloak client secret (from the portal)" "--keycloak-client-secret"
 COCO_USERNAME="${COCO_USERNAME:-coco}"
-[[ -n "$COCO_PASSWORD" ]] \
-  || fatal "COCO_PASSWORD is required; copy it from the portal's create-realm output."
+ask_secret COCO_PASSWORD "👤 Seed user password (from the portal)" "--coco-password"
 
 [[ "$KEYCLOAK_REALM" =~ ^[a-zA-Z0-9_.-]+$ ]] \
   || fatal "Keycloak realm names may only contain letters, digits, dot, underscore and hyphen."
