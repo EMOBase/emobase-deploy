@@ -16,15 +16,14 @@ http {
     default $http_x_forwarded_proto;
   }
 
-  # Astro prefers X-Forwarded-Host over Host. Keep the full authority,
-  # including a non-standard port, but only for the configured public host.
-  # The default server rejects other hostnames; this map rejects other ports.
+  # Astro prefers X-Forwarded-Host over Host. Keep the configured public
+  # authority, including a non-standard port. Every other Host falls back to
+  # $host, which is the previous behaviour: the hostname is pinned, and no
+  # unexpected port is introduced.
   map $http_host $public_authority {
-    default "";
+    default $host;
     "${PUBLIC_HOST}" $http_host;
     "${PUBLIC_HOST}:${HTTP_PORT}" $http_host;
-    "${PUBLIC_HOST}:80" $host;
-    "${PUBLIC_HOST}:443" $host;
   }
   proxy_buffer_size 128k;
   proxy_buffers 4 256k;
@@ -41,10 +40,6 @@ http {
   server {
     listen 80;
     server_name ${PUBLIC_HOST};
-
-    if ($public_authority = "") {
-      return 444;
-    }
 
     # This is the internal docker dns server, cache for 30 seconds
     resolver 127.0.0.11 valid=30s;
