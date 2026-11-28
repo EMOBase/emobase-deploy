@@ -24,13 +24,24 @@ when OIDC discovery fails. A same-host species therefore sets
 do not copy the portal's own `http://keycloak:8080/keycloak`, which only
 resolves inside the portal network.
 
-## Auth origin
+## Auth origin and hostname security
 
-The `fe` service sets `AUTH_URL=${PUBLIC_SERVER}`. The species nginx forwards
-`X-Forwarded-Host` as `$http_host` because Astro prefers that header over
-`Host`: it keeps the port and overwrites a client-supplied value. `server_name`
-still enforces the hostname. Using `$host` drops the port; using
-`$forwarded_host` would trust the client header.
+The species `fe` image runs with `allowedDomains: [{}]`, so it trusts the
+origin supplied by the proxy. The species nginx is therefore the hostname
+boundary: `server_name ${PUBLIC_HOST}` plus a default server that returns `444`.
+
+The `fe` service also sets `AUTH_URL=${PUBLIC_SERVER}`, but the auth handler
+builds its callback from the request URL, so the proxy header still matters.
+
+- Forward `X-Forwarded-Host` as `$http_host`. It is the `Host` header already
+  validated by `server_name`, it keeps the port, and it overwrites any
+  client-supplied value.
+- Do not use `$host`: it drops the port, so Auth.js generates a redirect URI
+  that Keycloak rejects on a non-standard port.
+- Do not use `$forwarded_host` / `$http_x_forwarded_host`: that trusts an
+  upstream or client-supplied header and can bypass the hostname guard. The
+  portal uses that approach, but do not copy it here unless the upstream proxy
+  is guaranteed to overwrite or strip `X-Forwarded-Host`.
 
 ## Verification
 
