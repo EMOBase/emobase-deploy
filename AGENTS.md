@@ -24,6 +24,13 @@ when OIDC discovery fails. A same-host species therefore sets
 do not copy the portal's own `http://keycloak:8080/keycloak`, which only
 resolves inside the portal network.
 
+## Auth origin
+
+The `fe` service sets `AUTH_URL=${PUBLIC_SERVER}`. Without it, Auth.js derives
+the origin from `X-Forwarded-Host`, while the nginx template sends `$host`
+without the port. On a non-standard port the generated redirect URI then
+disagrees with the realm and Keycloak returns `Invalid parameter: redirect_uri`.
+
 ## Verification
 
 In a scratch copy of the checkout:
