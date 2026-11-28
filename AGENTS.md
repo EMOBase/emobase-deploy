@@ -26,11 +26,11 @@ resolves inside the portal network.
 
 ## Auth origin
 
-The `fe` service sets `AUTH_URL=${PUBLIC_SERVER}`. The species nginx also
-forwards `X-Forwarded-Host` as the configured authority, including a
-non-standard port, because Astro prefers that header over `Host`. Sending
-`$host` alone drops the port and makes Auth.js generate a redirect URI that
-Keycloak rejects with `Invalid parameter: redirect_uri`.
+The `fe` service sets `AUTH_URL=${PUBLIC_SERVER}`. The species nginx forwards
+`X-Forwarded-Host` as `$http_host` because Astro prefers that header over
+`Host`: it keeps the port and overwrites a client-supplied value. `server_name`
+still enforces the hostname. Using `$host` drops the port; using
+`$forwarded_host` would trust the client header.
 
 ## Verification
 

@@ -43,7 +43,6 @@ services:
       # Substituted into nginx.conf.template by the image entrypoint.
       - PORTAL_INTERNAL_URL=${PORTAL_INTERNAL_URL:-${PORTAL_SERVER}}
       - "PUBLIC_HOST=${PUBLIC_HOST:?PUBLIC_HOST is missing; set it to the hostname of PUBLIC_SERVER in .env}"
-      - HTTP_PORT=${HTTP_PORT:-80}
       - NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx
     extra_hosts:
       - "host.docker.internal:host-gateway"
