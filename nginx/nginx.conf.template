@@ -16,13 +16,11 @@ http {
     default $http_x_forwarded_proto;
   }
 
-  # Astro prefers X-Forwarded-Host over Host. Keep the configured public
-  # authority, including a non-standard port. Every other Host falls back to
-  # $host, which is the previous behaviour: the hostname is pinned, and no
-  # unexpected port is introduced.
+  # Astro prefers X-Forwarded-Host over Host. Default ports keep the previous
+  # $host value; only the configured non-standard port carries through, so a
+  # local deployment on :9090 keeps its port without changing HTTPS.
   map $http_host $public_authority {
     default $host;
-    "${PUBLIC_HOST}" $http_host;
     "${PUBLIC_HOST}:${HTTP_PORT}" $http_host;
   }
   proxy_buffer_size 128k;
