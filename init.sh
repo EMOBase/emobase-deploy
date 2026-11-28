@@ -319,6 +319,7 @@ while [[ $# -gt 0 ]]; do
       echo "                      portal checkout's KEYCLOAK_PUBLIC_URL)"
       echo "  --keycloak-internal-url"
       echo "                      Optional container-facing Keycloak base URL"
+      echo "                      (default: http://host.docker.internal:<portal port>/keycloak)"
       echo "  --keycloak-realm    Existing realm, created on the portal host"
       echo "  --keycloak-client-id"
       echo "                      Existing client ID from the portal"
@@ -520,8 +521,22 @@ if [[ -z "$KEYCLOAK_PUBLIC_URL" ]]; then
 fi
 [[ -n "$KEYCLOAK_PUBLIC_URL" ]] \
   || fatal "KEYCLOAK_PUBLIC_URL is required; pass --keycloak-public-url or set PORTAL_SERVER."
+# A same-host species reaches the portal Keycloak through the portal nginx on
+# the host port. Do not copy the portal's own KEYCLOAK_INTERNAL_URL: that is
+# http://keycloak:8080/keycloak and only resolves inside the portal network.
+# The discovery document keeps the public issuer and derives the token/JWKS
+# endpoints from this request URL.
+if [[ -z "$KEYCLOAK_INTERNAL_URL" ]] && [[ -n "$PORTAL_DIR" ]] && [[ -f "$PORTAL_DIR/.env" ]]; then
+  portal_http_port=$(read_env_value "$PORTAL_DIR/.env" HTTP_PORT || true)
+  if [[ -n "$portal_http_port" ]]; then
+    KEYCLOAK_INTERNAL_URL="http://host.docker.internal:${portal_http_port}/keycloak"
+  fi
+fi
 KEYCLOAK_PUBLIC_URL="${KEYCLOAK_PUBLIC_URL%/}"
 KEYCLOAK_INTERNAL_URL="${KEYCLOAK_INTERNAL_URL%/}"
+if [[ -n "$KEYCLOAK_INTERNAL_URL" && "$KEYCLOAK_INTERNAL_URL" != */keycloak ]]; then
+  fatal "KEYCLOAK_INTERNAL_URL must end with /keycloak"
+fi
 if [[ -z "$DIRECTUS_DB_DATABASE" ]]; then
   DIRECTUS_DB_DATABASE="directus_${species_slug}"
 fi
@@ -565,6 +580,9 @@ else
   >&2 echo "   Directus DB:  ${DIRECTUS_DB_DATABASE}"
   >&2 echo "   ES prefix:    ${EMOBASE_ES_INDEX_PREFIX}"
   >&2 echo "   Keycloak URL: ${KEYCLOAK_PUBLIC_URL}"
+  if [[ -n "$KEYCLOAK_INTERNAL_URL" ]]; then
+    >&2 echo "   Keycloak internal: ${KEYCLOAK_INTERNAL_URL}"
+  fi
   >&2 echo "   Keycloak realm: ${KEYCLOAK_REALM}"
   # When init.sh runs through the CLI, the CLI prints the next step
   # (emobase species setup or emobase bootstrap). Keep the manual steps for

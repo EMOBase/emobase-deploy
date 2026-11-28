@@ -18,6 +18,12 @@ secret and `coco` credentials; it must never create a realm or call the
 Keycloak admin API. A same-host deployment generates those values in
 `emobase-cli` and creates the realm during `emobase bootstrap`.
 
+Keycloak discovery must work from inside the species containers. Directus exits
+when OIDC discovery fails. A same-host species therefore sets
+`KEYCLOAK_INTERNAL_URL` to `http://host.docker.internal:<portal-port>/keycloak`;
+do not copy the portal's own `http://keycloak:8080/keycloak`, which only
+resolves inside the portal network.
+
 ## Verification
 
 In a scratch copy of the checkout:

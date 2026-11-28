@@ -70,7 +70,7 @@ container URLs:
 | `PORTAL_SERVER` | The **public portal** URL used for genomics/JBrowse2/BLAST links | `https://portal.example.org` |
 | `PORTAL_INTERNAL_URL` | Portal origin for the BLAST proxy and derived API URLs | `http://host.docker.internal:9080` |
 | `KEYCLOAK_PUBLIC_URL` | This server's browser-facing Keycloak base URL | `https://auth.example.org/keycloak` |
-| `KEYCLOAK_INTERNAL_URL` | Keycloak base URL containers use; empty falls back to the public URL | empty (remote), or an internal portal address |
+| `KEYCLOAK_INTERNAL_URL` | Keycloak base URL containers use; empty falls back to the public URL | `http://host.docker.internal:9080/keycloak` (same host), empty (remote) |
 | `KEYCLOAK_REALM` | Existing realm created on the portal | `emobase-tcas` |
 | `KEYCLOAK_CLIENT_ID` | Client ID in that realm | `emobase-tcas-client` |
 | `DIRECTUS_DB_DATABASE` | This species' database in the local MySQL | `directus_tcas` |
@@ -102,8 +102,9 @@ Server-side service URLs are Compose defaults. `INTERNAL_API_GENOMICS_SERVICE`
 and `GENOMICSSERVICE_BASE_URL` are derived from `PORTAL_INTERNAL_URL`, falling
 back to `PORTAL_SERVER` when the portal is remote. The Keycloak issuer is
 derived from `KEYCLOAK_INTERNAL_URL` plus `/realms/<realm>`; when that value is
-empty, Compose uses `KEYCLOAK_PUBLIC_URL`. A remote species normally leaves it
-empty so containers use the portal URL.
+empty, Compose uses `KEYCLOAK_PUBLIC_URL`. On the portal host, `init.sh` sets it
+to `http://host.docker.internal:<portal-port>/keycloak`; a remote species
+normally leaves it empty so containers use the portal URL.
 
 ## Elasticsearch
 

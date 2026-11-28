@@ -56,8 +56,10 @@ Create the realm and client on the portal first, then pass the result:
 ```
 
 The client must allow this species origin (`https://<species>/*`) and web
-origin. `KEYCLOAK_INTERNAL_URL` stays empty for a remote portal; Compose then
-uses the public URL.
+origin. On the portal host, `init.sh` derives `KEYCLOAK_INTERNAL_URL` from the
+sibling portal's `HTTP_PORT` as
+`http://host.docker.internal:<port>/keycloak`. For a remote portal, leave it
+empty; Compose then uses the public URL.
 
 ## Generated values
 
@@ -73,7 +75,11 @@ so open the site with the URL in `PUBLIC_SERVER`. Change both values together;
 editing `PUBLIC_HOST` alone breaks the site.
 
 Compose appends `/realms/<realm>` to `KEYCLOAK_INTERNAL_URL`, falling back to
-`KEYCLOAK_PUBLIC_URL` when it is empty. A remote species leaves it empty.
+`KEYCLOAK_PUBLIC_URL` when it is empty. A remote species leaves it empty. A
+same-host species uses the derived host-gateway URL because the public portal
+name (`https://emobase.test`) is not resolvable or trusted inside the container.
+Directus fetch fails and the container restarts if OIDC discovery cannot reach
+this URL.
 
 The Elasticsearch prefix uses lowercase letters, digits, underscore and hyphen,
 and must not be `genomics` (reserved for the portal). The stack writes only
