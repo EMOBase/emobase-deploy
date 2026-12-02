@@ -1093,9 +1093,14 @@ copy_es_backup() {
 restore_es_snapshot() {
   [[ -n "$ES_SNAPSHOT" ]] || die "no Elasticsearch snapshot name is set"
   log "registering the snapshot repository on the new Elasticsearch"
+  # The repository may be registered from an earlier attempt. Drop it first so
+  # Elasticsearch re-reads the es_bk directory copied by this run.
+  run curl -fsS -X DELETE "$NEW_ES_URL/_snapshot/ibb" >/dev/null 2>&1 || true
   run curl -fsS -X PUT "$NEW_ES_URL/_snapshot/ibb" \
     -H 'Content-Type: application/json' \
     -d '{"type":"fs","settings":{"location":"/es-bk","compress":true}}'
+  run curl -fsS "$NEW_ES_URL/_snapshot/ibb/$ES_SNAPSHOT" >/dev/null \
+    || die "snapshot $ES_SNAPSHOT is not visible on the new Elasticsearch after copying es_bk"
 
   local old_prefix_pattern="" main_patterns goann_patterns main_rename goann_rename body
   if [[ -n "$OLD_ES_PREFIX" ]]; then
