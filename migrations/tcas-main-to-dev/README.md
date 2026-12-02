@@ -130,7 +130,8 @@ The realm and client default to `emobase-tcas` and `emobase-tcas-client`; pass
 defaults to `coco`.
 
 It reports the existing realm, client and user before changing anything. If the
-user exists, decline the password reset unless you need a new one.
+user exists, decline the password reset unless you need a new one. When resetting,
+type a new password or leave it empty to generate one.
 
 Copy the printed block into `migration.env` before `check`:
 
