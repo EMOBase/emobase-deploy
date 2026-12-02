@@ -678,7 +678,11 @@ PY
 
   log "wrote $CONFIG"
   printf 'Other values use defaults or the old config. Edit migration.env to change them.\n'
-  printf '\nNext:\n  1. configure the species realm on the portal host\n  2. ./migrate.sh check\n'
+  printf '\nNext:\n'
+  printf '  1. On the portal host:\n'
+  printf '     emobase keycloak config-species %q --origin %q\n' "$SPECIES_CODE" "$TCAS_URL"
+  printf '  2. Copy the printed KEYCLOAK_* / COCO_* block into %s.\n' "$CONFIG"
+  printf '  3. ./migrate.sh check\n'
 }
 
 cmd_check() {

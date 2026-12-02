@@ -297,6 +297,8 @@ not_contains "$init_content" "old-client-secret"
 not_contains "$init_content" "old-coco-password"
 not_contains "$init_content" "COCO_USERNAME=coco"
 contains "$init_out" "Next:"
+contains "$init_out" "emobase keycloak config-species Tcas --origin https://tcas.init"
+contains "$init_out" "Copy the printed KEYCLOAK_* / COCO_* block"
 
 pass "init upgrades legacy realm keys"
 legacy_cfg="$TMP/init-legacy.env"
