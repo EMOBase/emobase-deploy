@@ -32,12 +32,24 @@ Stop before changing anything if any of these is false.
 - The portal's default version has the Tcas assembly. Without it, the new site
   has no genomics, JBrowse2 or BLAST data.
 
-- There is enough local disk for the two checkouts (`emobase-deploy` on `dev`
-  and `emobase-infra`) and the local copies (`data/private`, `oba/`, the
-  Directus uploads volume, MySQL dumps and the Elasticsearch snapshot).
+- At least 3 GiB of RAM is available for the new setup (`emobase-infra` plus
+  the Tcas stack). Check the `available` column of `free -h` before starting.
 
-- At least 3 GB of RAM is available for the new setup (`emobase-infra` plus
-  the Tcas stack). Check `free -m` before starting.
+- Free disk in `NEW_WORKSPACE` is at least twice the size of the old data being
+  copied: one copy for the new stack and one for the MySQL dump and
+  Elasticsearch snapshot. Allow extra room for Docker images.
+
+  Estimate before starting:
+
+  ```bash
+  du -sh <OLD_SPECIES_DIR>/data <OLD_SPECIES_DIR>/images \
+        <OLD_SPECIES_DIR>/oba <OLD_SPECIES_DIR>/es_bk
+  docker run --rm -v <OLD_PROJECT>_directus-data:/from:ro alpine du -sh /from
+  df -h <NEW_WORKSPACE>
+  ```
+
+  External `PUBLIC_DATA_DIR` or `IMAGE_DIR` paths that are reused do not need a
+  copy; exclude them from the estimate.
 
 - The old data paths in `.env` exist and are readable.
 
