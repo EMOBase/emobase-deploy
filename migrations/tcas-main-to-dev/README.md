@@ -51,23 +51,26 @@ Stop before changing anything if any of these is false.
 ## 2. Configure the realm and client
 
 The realm and client may already exist. Run on the portal host; the command
-creates whatever is missing:
+creates whatever is missing. The origin is required and is never read from a
+local species checkout:
 
 ```bash
-emobase keycloak config-species Tcas
+emobase keycloak config-species Tcas --origin <TCAS_URL>
 ```
 
-It asks for these values, with defaults derived from the species:
+Use the URL the Tcas site actually serves, from `PUBLIC_SERVER` in the old
+`.env`, for example `https://tdom.emobase.uni-goettingen.de`.
+
+It asks for the remaining values, with defaults from the species code:
 
 ```text
 Realm [emobase-tcas]:
 Client ID [emobase-tcas-client]:
-Species origin [https://tcas.<portal host>]:
 Coco username [coco]:
 ```
 
-If the existing realm or client names differ from these defaults, pass the
-`KEYCLOAK_REALM` and `KEYCLOAK_CLIENT_ID` values from the old `.env`:
+If the existing realm or client names differ, pass the `KEYCLOAK_REALM` and
+`KEYCLOAK_CLIENT_ID` values from the old `.env`:
 
 ```bash
 emobase keycloak config-species Tcas \
@@ -88,14 +91,6 @@ Then it checks what exists and makes the missing pieces:
 
 It then prints the `KEYCLOAK_*` / `COCO_*` block for `migration.env`. The client
 allows `https://<TCAS_URL>/*` as a redirect URI and web origin.
-
-Pass the species URL explicitly when the portal host has no species checkout,
-because the default origin is then derived from the portal host:
-
-```bash
-emobase keycloak config-species Tcas \
-  --origin https://<TCAS_URL>
-```
 
 For unattended use, add `--realm`, `--client-id`, `--coco-username` and one of
 `--coco-password '<value>'` or `--reset-coco-password`. `--rotate-secret`
