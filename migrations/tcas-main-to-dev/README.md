@@ -79,7 +79,9 @@ emobase keycloak config-species Tcas \
   --origin <TCAS_URL>
 ```
 
-Then it checks what exists and makes the missing pieces:
+Before changing anything it prints what it found for the realm, client and
+user. If the user exists, it then asks whether to reset the password. It makes
+the missing pieces:
 
 - Realm missing: create it.
 - Client missing: create it with a generated secret.
