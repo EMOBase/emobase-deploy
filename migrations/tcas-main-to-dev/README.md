@@ -266,11 +266,14 @@ The old stack is still running.
 
 It checks `127.0.0.1:9092` with `Host: <tcas host>`, the Directus health
 endpoint, the Keycloak realm, the Directus database, uploads and the new
-Elasticsearch indices. It also compares the Directus user/file counts, uploads
-and Elasticsearch indices with the old stack.
+Elasticsearch indices. It also compares the Directus user/file counts and
+uploads with the old stack.
 
-If the counts differ, investigate before `finish`: the old site may have
-received new data during the copy, or the copy may be incomplete.
+For Elasticsearch it shows how many old indices were restored and how many
+extra indices the new services created. Only missing old indices are a warning.
+
+If the Directus or upload counts differ, investigate before `finish`: the old
+site may have received new data during the copy, or the copy may be incomplete.
 
 Do not stop the old stack yet.
 

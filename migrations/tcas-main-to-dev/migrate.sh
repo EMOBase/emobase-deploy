@@ -1254,7 +1254,8 @@ cmd_verify() {
     || warn "Keycloak realm $REALM is not reachable at $KEYCLOAK_PUBLIC_URL"
 
   local users files uploads indices
-  local old_users old_files old_uploads old_indices old_prefix
+  local old_users old_files old_uploads
+  local old_names new_names old_total restored extra old_prefix
   users=$(infra_compose exec -T mysql sh -c \
     "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" $NEW_DIRECTUS_DB -N -e 'SELECT COUNT(*) FROM directus_users;'" \
     2>/dev/null || true)
@@ -1276,11 +1277,23 @@ cmd_verify() {
     'find /directus/uploads -type f 2>/dev/null | wc -l' 2>/dev/null || true)
   old_prefix=$(env_get "$OLD_ENV" EMOBASE_ES_INDEX_PREFIX || true)
   if [[ -n "$old_prefix" ]]; then
-    old_indices=$(curl -fsS "$OLD_ES_URL/_cat/indices?h=index" 2>/dev/null \
-      | grep -c -- "^$old_prefix" || true)
+    old_names=$(curl -fsS "$OLD_ES_URL/_cat/indices?h=index" 2>/dev/null \
+      | sed -n "s/^${old_prefix}-//p" \
+      | grep -E '^(imageservice|phenotypeservice|ontologyservice|goannotationservice|publicationservice)-' || true)
   else
-    old_indices=$(curl -fsS "$OLD_ES_URL/_cat/indices?h=index" 2>/dev/null \
-      | grep -Ec '^(imageservice|phenotypeservice|ontologyservice|goannotationservice|publicationservice)' || true)
+    old_names=$(curl -fsS "$OLD_ES_URL/_cat/indices?h=index" 2>/dev/null \
+      | grep -E '^(imageservice|phenotypeservice|ontologyservice|goannotationservice|publicationservice)-' || true)
+  fi
+  new_names=$(curl -fsS "$NEW_ES_URL/_cat/indices?h=index" 2>/dev/null \
+    | sed -n "s/^${NEW_ES_PREFIX}-//p" || true)
+  old_total=$(printf '%s\n' "$old_names" | sed '/^$/d' | wc -l | tr -d '[:space:]')
+  restored=$(comm -12 \
+    <(printf '%s\n' "$old_names" | sed '/^$/d' | sort -u) \
+    <(printf '%s\n' "$new_names" | sed '/^$/d' | sort -u) \
+    | wc -l | tr -d '[:space:]')
+  extra=""
+  if [[ -n "$indices" && -n "$restored" ]]; then
+    extra=$((indices - restored))
   fi
 
   users=$(printf '%s' "${users:-}" | tr -d '[:space:]')
@@ -1294,12 +1307,15 @@ cmd_verify() {
   if [[ -n "$users" && -n "$old_users" && "$users" != "$old_users" ]]; then counts_differ=1; fi
   if [[ -n "$files" && -n "$old_files" && "$files" != "$old_files" ]]; then counts_differ=1; fi
   if [[ -n "$uploads" && -n "$old_uploads" && "$uploads" != "$old_uploads" ]]; then counts_differ=1; fi
-  if [[ -n "$indices" && -n "$old_indices" && "$indices" != "$old_indices" ]]; then counts_differ=1; fi
+  if [[ -n "$old_names" && "$restored" != "$old_total" ]]; then
+    counts_differ=1
+    warn "only $restored of $old_total old Elasticsearch indices are present in the new stack"
+  fi
 
   if [[ -z "$old_users" || -z "$old_files" || -z "$old_uploads" ]]; then
     warn "could not read all old Directus counts; compare manually"
   fi
-  if [[ -z "$old_indices" ]]; then
+  if [[ -z "$old_names" ]]; then
     warn "could not read old Elasticsearch indices; compare manually"
   fi
   if (( counts_differ )); then
@@ -1315,7 +1331,7 @@ Keycloak:       $KEYCLOAK_PUBLIC_URL/admin/
 Directus users: ${users:-?} new / ${old_users:-?} old
 Directus files: ${files:-?} new / ${old_files:-?} old
 Uploads:        ${uploads:-?} new / ${old_uploads:-?} old
-ES indices:     ${indices:-0} new / ${old_indices:-0} old (new prefix $NEW_ES_PREFIX)
+ES indices:     ${indices:-0} new / ${old_total:-?} old (${restored:-?} restored${extra:+, $extra created by services})
 
 The old stack is still running. If verification fails, do not run finish.
 If everything passes:
