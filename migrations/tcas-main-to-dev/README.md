@@ -63,23 +63,24 @@ It prints `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` and
 `COCO_PASSWORD`; save them for the next step. The client must allow
 `https://<TCAS_URL>/*` as a redirect URI and web origin.
 
-If the realm already exists:
+If the realm already exists, run on the portal host:
 
-- **Client secret**: open the portal Keycloak admin console and go to
-  `Clients` → `<CLIENT_ID>` → `Credentials` → `Client secret`. You can also
-  read it with `kcadm`:
+```bash
+emobase keycloak realm credentials --species Tcas --reset-coco-password
+```
 
-  ```bash
-  kcadm get clients -r <REALM> -q clientId=<CLIENT_ID> --fields id
-  kcadm get clients/<id>/client-secret -r <REALM>
-  ```
+It reads the existing client secret, adds the species origin, resets the `coco`
+seed password and prints the same `KEYCLOAK_*` / `COCO_*` block as
+`realm create`. Use that block in `migration.env`.
 
-- **`coco` password**: Keycloak stores a hash, so the existing password cannot
-  be read back. Use the value recorded when the realm was created — the
-  `emobase keycloak realm create` output, or `COCO_PASSWORD` in the portal or
-  species `.env`. If it was lost, set a new password in Keycloak
-  (`Users` → `coco` → `Credentials`) and put that value in `migration.env`.
-  Do not reset it if the realm is shared with a running old stack.
+`--reset-coco-password` changes the seed login. Do not run it on a realm shared
+with a running old stack. Use `--coco-password '<value>'` instead if you need a
+specific password.
+
+Without the CLI, the client secret is under `Clients` → `<CLIENT_ID>` →
+`Credentials` → `Client secret` in the portal Keycloak admin console. The
+`coco` password cannot be read back; use the value recorded when the realm was
+created, or reset it in `Users` → `coco` → `Credentials`.
 
 The migration uses only the portal Keycloak. It does not read, copy or restart
 the old Tcas Keycloak. If the old stack still needs logins while data is
