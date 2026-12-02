@@ -815,6 +815,7 @@ cmd_check() {
   log "check complete"
   printf 'old project: %s\nold HTTP port: %s\nold public data: %s (reused, not copied)\nimage mode: %s\nimage layout: %s\nimage action: %s\nnew project: %s\nfinal: %s\n' \
     "$OLD_PROJECT" "$OLD_HTTP_PORT" "$OLD_PUBLIC_DATA_DIR" "$IMAGE_MODE" "$IMAGE_LAYOUT" "$IMAGE_ACTION" "$NEW_PROJECT" "$TCAS_URL"
+  printf '\n✅ check passed\n'
 }
 
 clone_repos() {

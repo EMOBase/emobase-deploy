@@ -368,6 +368,7 @@ contains "$out" "old public data: $TMP/external/tcas5"
 contains "$out" "reused, not copied"
 contains "$out" "PUBLIC_DATA_DIR is external"
 contains "$out" "new project: tcastest"
+contains "$out" "check passed"
 ! mock_has_mutations || fail "check executed a mutating command"
 
 pass "check accepts legacy realm keys"
