@@ -366,8 +366,8 @@ contains "$out" "_restore"
 pass "dry-run rollback does not execute stop"
 reset_mock_log
 out=$(run "dry-run rollback" --dry-run rollback)
-contains "$out" "Restore the old 443 vhost"
-contains "$out" "apache-apply.sh --restore"
+contains "$out" "Old stack is back on 6092"
+contains "$out" "moving the new stack back"
 ! mock_has_mutations || fail "dry-run rollback executed a mutating command"
 
 pass "cleanup only prints by default"
@@ -430,7 +430,8 @@ contains "$out" "not running"
 pass "verify uses GET for Keycloak"
 reset_mock_log
 out=$(run verify verify)
-contains "$out" "Final site:"
+contains "$out" "New stack:"
+contains "$out" "127.0.0.1:19092"
 not_contains "$out" "Keycloak realm ibb is not reachable"
 ! mock_has_mutations || fail "verify executed a mutating command"
 
@@ -718,17 +719,20 @@ out=$(run_cfg "direct transfer" "$TMP/migration-direct.env" --yes transfer)
 [[ ! -e "$TMP/new-direct/Tcas/images" ]] || fail "direct layout created a local images directory"
 [[ ! -e "$TMP/new-direct/Tcas/compose.media.yml" ]] || fail "direct layout wrote compose.media.yml"
 
-pass "finish stops the old stack"
+pass "finish switches to the old port and stops the old stack"
 reset_mock_log
 out=$(run finish --yes finish)
-contains "$out" "Old stack stopped"
+contains "$out" "The new stack now uses the old port (6092)"
+contains "$(cat "$TMP/new/Tcas/.env")" "HTTP_PORT=6092"
+grep -Fq "compose stop" "$MOCK_LOG" || fail "finish did not stop the new stack"
 grep -Fq "compose.tcas.yml stop" "$MOCK_LOG" || fail "finish did not stop the old stack"
+grep -Fq "compose up -d --wait" "$MOCK_LOG" || fail "finish did not start the new stack"
 
 pass "rollback without --dry-run issues stop and up"
 reset_mock_log
 out=$(run rollback --yes rollback)
-contains "$out" "Restore the old 443 vhost"
-contains "$out" "apache-apply.sh --restore"
+contains "$out" "Old stack is back on 6092"
+contains "$(cat "$TMP/new/Tcas/.env")" "HTTP_PORT=19092"
 contains "$out" "stopping the new infra stack"
 grep -Fq "compose stop" "$MOCK_LOG" || fail "rollback did not issue stop for the new stack"
 grep -Fq "compose -f compose.yml -f compose.tcas.yml up -d --wait" "$MOCK_LOG" \
@@ -739,7 +743,8 @@ reset_mock_log
 out=$(run "rollback keep-new" --yes --keep-new rollback)
 contains "$out" "keeping the new stacks running"
 contains "$out" "still running"
-! grep -Fq "compose stop" "$MOCK_LOG" || fail "keep-new stopped a stack"
+contains "$(cat "$TMP/new/Tcas/.env")" "HTTP_PORT=19092"
+grep -Fq "compose stop" "$MOCK_LOG" || fail "keep-new did not stop the new stack to move it back"
 contains "$out" "starting the new infra stack"
 grep -Fq "compose -f compose.yml -f compose.tcas.yml up -d --wait" "$MOCK_LOG" \
   || fail "keep-new did not start the old stack"

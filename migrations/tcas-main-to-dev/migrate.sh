@@ -3,8 +3,8 @@
 # Phased migration helper for the Tcas deployment.
 # The runbook is README.md in this directory.
 #
-# This script automates the mechanical steps. It never edits Apache, never
-# deletes old volumes, and stops with an error when a human decision is needed.
+# This script automates the mechanical steps. It never deletes old volumes and
+# stops with an error when a human decision is needed.
 
 set -Eeuo pipefail
 
@@ -29,9 +29,9 @@ Commands:
   check           validate config, paths, commands and portal release
   prepare         clone and write config (no data copy, no containers)
   transfer        copy all data while the old site stays live
-  verify          check the final URL, Directus and Keycloak through Apache
-  finish          stop the old stack after verification
-  rollback        stop the new stack, start the old one and print the old proxy
+  verify          check the new stack on NEW_HTTP_PORT and the portal Keycloak
+  finish          move the new stack to the old HTTP port, stop the old stack
+  rollback        stop the new stack, move it back to NEW_HTTP_PORT, start the old stack
   cleanup         print the post-retention teardown; --apply runs it
 
 Options:
@@ -39,7 +39,7 @@ Options:
   --dry-run      print commands without execution
   --yes, -y      do not ask for confirmations
   --force        overwrite migration.env or the new .env if it already exists
-  --keep-new     rollback: leave the new stack running on 9092
+  --keep-new     rollback: leave the new stack running on NEW_HTTP_PORT
   --apply        cleanup: after confirmation, stop the old stack and remove
                  its volumes
   -h, --help     show this help
@@ -779,6 +779,8 @@ cmd_check() {
     "no Keycloak admin credentials; prepare will stop"
 
   log "checking new ports"
+  [[ "$NEW_HTTP_PORT" != "$OLD_HTTP_PORT" ]] \
+    || die "NEW_HTTP_PORT must differ from the old HTTP_PORT"
   local p
   for p in "$NEW_HTTP_PORT" "$NEW_ES_PORT"; do
     if port_busy "$p"; then die "port $p is already in use"; fi
@@ -1222,61 +1224,110 @@ cmd_transfer() {
   cat <<EOF
 
 Final data is in the new stack, running on 127.0.0.1:$NEW_HTTP_PORT.
-The old site is still live.
+The old stack is still running.
 
-Point Apache at the new stack:
-  sudo ./apache-apply.sh
+Verify locally:
+  ./migrate.sh verify
 
-Then run: ./migrate.sh verify
-After verification: ./migrate.sh finish
+Then move the new stack to the old port and stop the old stack:
+  ./migrate.sh finish
 EOF
 }
 
 cmd_verify() {
   load_context
-  log "final checks"
+  log "local checks on the new stack"
   if ! new_compose ps --status running --services 2>/dev/null | grep -qx nginx; then
     die "the new species stack is not running"
   fi
-  curl -fsSI "$TCAS_URL" >/dev/null \
-    || die "$TCAS_URL is not reachable; is the 443 vhost pointing at $NEW_HTTP_PORT?"
-  curl -fsSI "$TCAS_URL/ibb/directus" >/dev/null \
-    || warn "Directus is not reachable at $TCAS_URL/ibb/directus"
+
+  local base="http://127.0.0.1:$NEW_HTTP_PORT"
+
+  curl -fsS -H "Host: $TCAS_HOST" -o /dev/null "$base/" \
+    || die "new stack is not reachable at $base with Host: $TCAS_HOST"
+
+  curl -fsS -H "Host: $TCAS_HOST" -o /dev/null \
+    "$base/ibb/directus/server/health" \
+    || warn "Directus health failed at $base/ibb/directus/server/health"
+
   # Keycloak rejects HEAD with 405, so use GET on the discovery document.
   curl -fsS -o /dev/null \
     "$KEYCLOAK_PUBLIC_URL/realms/$REALM/.well-known/openid-configuration" \
     || warn "Keycloak realm $REALM is not reachable at $KEYCLOAK_PUBLIC_URL"
 
+  local users files uploads indices
+  users=$(infra_compose exec -T mysql sh -c \
+    "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" $NEW_DIRECTUS_DB -N -e 'SELECT COUNT(*) FROM directus_users;'" \
+    2>/dev/null || true)
+  files=$(infra_compose exec -T mysql sh -c \
+    "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" $NEW_DIRECTUS_DB -N -e 'SELECT COUNT(*) FROM directus_files;'" \
+    2>/dev/null || true)
+  uploads=$(new_compose exec -T directus sh -c \
+    'find /directus/uploads -type f 2>/dev/null | wc -l' 2>/dev/null || true)
+  indices=$(curl -fsS "$NEW_ES_URL/_cat/indices?h=index" 2>/dev/null \
+    | grep -c -- "^$NEW_ES_PREFIX" || true)
+
   cat <<EOF
 
-Final site:     $TCAS_URL
-Directus:       $TCAS_URL/ibb/directus
+New stack:      $base (Host: $TCAS_HOST)
+Directus:       $base/ibb/directus/server/health
 Keycloak:       $KEYCLOAK_PUBLIC_URL/admin/
 
-Open the site and test one real user login.
+Directus users: ${users:-?}
+Directus files: ${files:-?}
+Uploads:        ${uploads:-?}
+ES indices:     ${indices:-0} with prefix $NEW_ES_PREFIX
 
-If anything fails, restore Apache; do not run finish. The old stack is still
-running:
-  sudo ./apache-apply.sh --restore
-
-If everything passes, stop the old stack:
+The old stack is still running. If verification fails, do not run finish.
+If everything passes:
   ./migrate.sh finish
 EOF
 }
 
 cmd_finish() {
   load_context
+
+  log "stopping the new stack on $NEW_HTTP_PORT"
+  new_compose_run stop
+
+  log "moving the new stack to the old port $OLD_HTTP_PORT"
+  set_env "$NEW_SPECIES_DIR/.env" HTTP_PORT "$OLD_HTTP_PORT"
+
   log "stopping the old stack; volumes are kept"
   old_compose_run stop
+
+  log "starting the new stack on $OLD_HTTP_PORT"
+  new_compose_run up -d --wait
+
+  if (( ! DRY_RUN )); then
+    curl -fsS -o /dev/null "$TCAS_URL" \
+      || die "public site failed after the switch; run ./migrate.sh rollback"
+    curl -fsS -o /dev/null "$TCAS_URL/ibb/directus/server/health" \
+      || warn "Directus failed after the switch"
+  fi
+
   cat <<EOF
 
-Old stack stopped. Its volumes and $BACKUP_DIR are kept for retention and
-rollback. Do not run cleanup until the retention period ends.
+The new stack now uses the old port ($OLD_HTTP_PORT).
+Old stack stopped; its volumes and $BACKUP_DIR are kept for retention.
+
+Verify the public site and login:
+  $TCAS_URL
+  $TCAS_URL/ibb/directus
 EOF
 }
 
 cmd_rollback() {
   load_context
+
+  log "stopping the new stack"
+  new_compose_run stop
+
+  log "moving the new stack back to $NEW_HTTP_PORT"
+  set_env "$NEW_SPECIES_DIR/.env" HTTP_PORT "$NEW_HTTP_PORT"
+
+  log "starting the old stack on $OLD_HTTP_PORT"
+  old_compose_run up -d --wait
 
   local new_state
   if (( KEEP_NEW )); then
@@ -1286,29 +1337,18 @@ cmd_rollback() {
     new_compose_run up -d --wait
     new_state="The new species and infra stacks are still running; the new app is on 127.0.0.1:$NEW_HTTP_PORT for local diagnosis."
   else
-    log "stopping the new stack"
-    new_compose_run stop
-    new_state="The new species and infra stacks are stopped; their volumes were kept for a retry."
-  fi
-
-  log "starting the old stack"
-  old_compose_run up -d --wait
-
-  if (( ! KEEP_NEW )); then
     log "stopping the new infra stack"
     infra_compose_run stop
+    new_state="The new species and infra stacks are stopped; their volumes were kept for a retry."
   fi
 
   cat <<EOF
 
 $new_state
 
-Restore the old 443 vhost and reload Apache:
-
-  sudo ./apache-apply.sh --restore
-
-Then confirm the old site and login work. Do not run cleanup: the old volumes
-are the rollback window and still hold the authoritative data.
+Old stack is back on $OLD_HTTP_PORT.
+Do not run cleanup: the old volumes are the rollback window and still hold the
+authoritative data.
 
 Old project: $OLD_PROJECT
 EOF

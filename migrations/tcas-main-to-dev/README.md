@@ -51,7 +51,7 @@ Stop before changing anything if any of these is false.
 
 - The old data paths in `.env` exist and are readable.
 
-- Docker/Compose access is available, and Apache can be edited and reloaded.
+- Docker/Compose access is available.
 
 - Ports `9092` (new species) and `9204` (new infra ES) are free.
 
@@ -105,7 +105,6 @@ present, otherwise `Tcas`, `ibb` and `ibb-client`.
 | `IMAGE_MODE` | `auto` | How images are shared or copied; see `migration.env.example` |
 | `EMOBASE_WEB_IMAGE` | `ghcr.io/emobase/emobase-web:dev` | Web image; pin a release or SHA for a long-lived deployment |
 | `OBA_IMAGE` | `jboss/base-jdk:7` | Java 7 image for the OBA jar |
-| `SSL_CERT_FILE`, `SSL_CERT_KEY_FILE` | unset | Certificate path overrides for `apache-apply.sh`; set only if needed |
 
 The old Compose project name, HTTP port and data paths are read from
 `OLD_SPECIES_DIR/.env`; they are not set in `migration.env`. The new stack
@@ -214,9 +213,9 @@ the data.
 ./migrate.sh transfer
 ```
 
-This is the only data copy. It runs while Apache still points at the old
-stack, so the old application keeps serving reads. Writes made during this window may not be
-carried over; announce that users should resubmit anything important.
+This is the only data copy. It runs while the old stack is still serving, so
+the old application keeps serving reads. Writes made during this window may not
+be carried over; announce that users should resubmit anything important.
 
 It:
 
@@ -230,25 +229,38 @@ It:
 
 The old application is not stopped.
 
-## 7. Configure Apache and verify
+## 7. Verify the new stack on 9092
 
-```bash
-sudo ./apache-apply.sh --dry-run   # optional: print the vhost and the target
-sudo ./apache-apply.sh             # generate, install, test and reload
-```
-
-It reads `migration.env`, detects the certificate, backs up the current
-`*:443` vhost, installs the generated one, tests the configuration and reloads
-Apache. If `configtest` fails it restores the backup and does not reload, so the
-old site keeps running.
-
-Verify:
+The old stack is still running.
 
 ```bash
 ./migrate.sh verify
 ```
 
-Then open `<TCAS_URL>` and confirm:
+It checks `127.0.0.1:9092` with `Host: <tcas host>`, the Directus health
+endpoint, the Keycloak realm, the Directus database, uploads and the new
+Elasticsearch indices.
+
+For a manual check:
+
+```bash
+curl -H "Host: <tcas host>" http://127.0.0.1:9092/
+curl -H "Host: <tcas host>" http://127.0.0.1:9092/ibb/directus/server/health
+```
+
+Inspect the new Directus database and uploads for the expected content.
+Do not stop the old stack yet.
+
+## 8. Switch ports and stop the old stack
+
+```bash
+./migrate.sh finish
+```
+
+This stops the new stack, changes its `HTTP_PORT` to the old stack's port,
+stops the old stack, and starts the new stack on that port.
+
+The new stack now uses the old port. Verify the public site and login:
 
 - a real user signs in with the old password
 - Directus content and uploads are present
@@ -256,56 +268,15 @@ Then open `<TCAS_URL>` and confirm:
 - JBrowse2 and BLAST open the portal release
 - `/download/` files work
 
-If anything fails, restore Apache and do not run `finish`; the old stack is
-still running:
-
-```bash
-sudo ./apache-apply.sh --restore
-```
-
-If everything passes, stop the old stack:
-
-```bash
-./migrate.sh finish
-```
-
-Then continue with Adopt the workspace (section 9). Sections 8 and 9 are
-alternatives, not consecutive steps.
-
-## 8. Rolling back
-
-Skip this step when everything is fine. If a problem appears after `finish`,
-run:
+If something fails after the switch:
 
 ```bash
 ./migrate.sh rollback
 ```
 
-By default, this stops the new species and infra stacks, starts the old stack,
-and prints the old Apache target. Their volumes are kept for a retry.
-
-Use `./migrate.sh rollback --keep-new` to start the old stack but leave the new
-species and infra stacks running. In that mode, the new app remains available
-on `127.0.0.1:9092` for local diagnosis.
-
-Restore the old 443 vhost and reload Apache:
-
-```bash
-sudo ./apache-apply.sh --restore
-```
-
-Pass `--backup FILE` to restore a different backup.
-
-Confirm the old site, Keycloak login and Directus work. Do not run `cleanup`:
-the old volumes are the rollback window and still hold the authoritative data.
-
-The old MySQL/ES volumes and the old `directus` database were not modified.
-
-Rollback remains possible until the cleanup step removes the old volumes.
-
-If you want to retry, fix the failure, run `check` again, then rerun the phase
-that failed. The script re-copies the old data during `transfer`; new
-writes made after Apache was repointed are not merged back automatically.
+This stops the new stack, moves it back to 9092, and starts the old stack.
+The old volumes are the rollback window; do not run `cleanup` until the
+retention period ends.
 
 ## 9. Adopt the workspace in `emobase-cli`
 
@@ -373,8 +344,7 @@ Then delete this migration folder.
 
 - **`check` fails on a port**: the old stack owns `HTTP_PORT` from its `.env`
   (default `9090`) and `9202`; the new stack uses `9092`/`9204`. Stop the
-  conflicting process or change `NEW_HTTP_PORT` / `NEW_ES_PORT` and the Apache
-  examples.
+  conflicting process or change `NEW_HTTP_PORT` / `NEW_ES_PORT`.
 - **Snapshot fails with `AccessDeniedException: /es-bk/...`**: the old
   Elasticsearch container runs as UID `1000` and cannot write the `es_bk` tree.
   `prepare` corrects the ownership; to do it by hand:
@@ -388,22 +358,15 @@ Then delete this migration folder.
   cd <NEW_WORKSPACE>/Tcas && docker compose down
   cd <NEW_WORKSPACE>/infra && docker compose down
   ```
-- **Final URL login fails**: the 443 vhost still points at the old stack, the
-  portal client does not allow this species origin, or `REALM`/`CLIENT_ID` do
-  not match the portal realm.
+- **Final URL login fails**: the public site still serves the old stack until
+  `finish` runs, the portal client does not allow this species origin, or
+  `REALM`/`CLIENT_ID` do not match the portal realm.
 - **400 Bad Request, "Size of a request header field exceeds server limit"**:
   the browser is sending too many or too large cookies, often because old
-  and new site cookies share the same host. Raise the Apache/nginx header
-  limit (for example Apache `LimitRequestFieldSize 16384` or nginx
-  `large_client_header_buffers 4 16k`) and clear site data for the host or use
-  a fresh browser profile. There is no application-level guard:
-  Apache rejects the request before it reaches the app. Optionally, set an
-  Apache `ErrorDocument 400` page that tells users to clear site data; it
-  improves the message but does not prevent the failure.
-- **`apache-apply.sh` cannot detect the certificate**: it writes placeholders.
-  Set `SSL_CERT_FILE` and `SSL_CERT_KEY_FILE` in `migration.env` and rerun
-  `sudo ./apache-apply.sh`. Run the script as root: `/etc/ssl/private` is usually
-  readable only by root.
+  and new site cookies share the same host. Raise the proxy's header limit
+  (for example nginx `large_client_header_buffers 4 16k`) and clear site data
+  for the host or use a fresh browser profile. There is no application-level
+  guard: the proxy rejects the request before it reaches the app.
 - **Login ends at `/api/auth/error?error=Configuration`, `fe` log says
   `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or `ENOTFOUND`**: the app container cannot
   reach `KEYCLOAK_PUBLIC_URL`. Leave `KEYCLOAK_INTERNAL_URL` empty so it uses
@@ -429,5 +392,5 @@ Then delete this migration folder.
   `goannotationservice`).
 - **JBrowse/BLAST missing**: the portal release is not READY, or
   `PORTAL_SERVER` is wrong.
-- **Final URL still shows the old site**: the 443 vhost still points at the old
-  `HTTP_PORT`; apply the final Apache block and reload.
+- **Final URL still shows the old site**: `finish` has not run, so the old stack
+  still owns the public port. Run `./migrate.sh finish`.
