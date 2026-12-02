@@ -679,7 +679,7 @@ PY
 
   log "wrote $CONFIG"
   printf 'Other values use defaults or the old config. Edit migration.env to change them.\n'
-  printf '\nNext:\n  ./migrate.sh check\n'
+  printf '\nNext:\n  1. configure the species realm on the portal host\n  2. ./migrate.sh check\n'
 }
 
 cmd_check() {
