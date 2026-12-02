@@ -295,8 +295,8 @@ load_context() {
   NEW_PROJECT="${NEW_PROJECT:-tcas}"
   NEW_HTTP_PORT="${NEW_HTTP_PORT:-9092}"
   NEW_ES_PORT="${NEW_ES_PORT:-9204}"
-  REALM="${KEYCLOAK_REALM:-${REALM:-ibb}}"
-  CLIENT_ID="${KEYCLOAK_CLIENT_ID:-${CLIENT_ID:-ibb-client}}"
+  REALM="${KEYCLOAK_REALM:-${REALM:-}}"
+  CLIENT_ID="${KEYCLOAK_CLIENT_ID:-${CLIENT_ID:-}}"
   ES_MODE="${ES_MODE:-snapshot}"
   IMAGE_MODE="${IMAGE_MODE:-auto}"
   IMAGE_MOUNT_SOURCE="${IMAGE_MOUNT_SOURCE:-}"
@@ -347,13 +347,9 @@ PY
   OLD_DIRECTUS_SECRET=$(env_get "$OLD_ENV" DIRECTUS_SECRET || true)
   OLD_DIRECTUS_ADMIN_EMAIL=$(env_get "$OLD_ENV" DIRECTUS_ADMIN_EMAIL || true)
   OLD_DIRECTUS_ADMIN_PASSWORD=$(env_get "$OLD_ENV" DIRECTUS_ADMIN_PASSWORD || true)
-  OLD_CLIENT_SECRET=$(env_get "$OLD_ENV" KEYCLOAK_CLIENT_SECRET || true)
-  CLIENT_SECRET="${KEYCLOAK_CLIENT_SECRET:-${CLIENT_SECRET:-$OLD_CLIENT_SECRET}}"
+  CLIENT_SECRET="${KEYCLOAK_CLIENT_SECRET:-${CLIENT_SECRET:-}}"
   OLD_SSR_SECRET=$(env_get "$OLD_ENV" SSR_OIDC_SESSION_SECRET || true)
-  OLD_COCO_USER=$(env_get "$OLD_ENV" COCO_USERNAME || true)
-  OLD_COCO_PASSWORD=$(env_get "$OLD_ENV" COCO_PASSWORD || true)
-  COCO_USERNAME="${COCO_USERNAME:-${OLD_COCO_USER:-coco}}"
-  COCO_PASSWORD="${COCO_PASSWORD:-$OLD_COCO_PASSWORD}"
+  COCO_USERNAME="${COCO_USERNAME:-coco}"
   OLD_UID=$(env_get "$OLD_ENV" UID || true)
   OLD_GID=$(env_get "$OLD_ENV" GID || true)
 
@@ -438,6 +434,18 @@ PY
       [[ -n "$image_target" ]] && IMAGE_MOUNT_SOURCE=$(dirname "$image_target")
     fi
   fi
+
+  require_keycloak_values
+}
+
+require_keycloak_values() {
+  local missing=()
+  [[ -n "$REALM" ]] || missing+=("KEYCLOAK_REALM")
+  [[ -n "$CLIENT_ID" ]] || missing+=("KEYCLOAK_CLIENT_ID")
+  [[ -n "$CLIENT_SECRET" ]] || missing+=("KEYCLOAK_CLIENT_SECRET")
+  [[ -n "$COCO_PASSWORD" ]] || missing+=("COCO_PASSWORD")
+  (( ${#missing[@]} == 0 )) \
+    || die "migration.env is missing: ${missing[*]}; configure the realm on the portal host and copy the values (Step 3)"
 }
 
 require_old_values() {
@@ -446,8 +454,6 @@ require_old_values() {
   [[ -n "$OLD_DIRECTUS_SECRET" ]] || missing+=("DIRECTUS_SECRET")
   [[ -n "$OLD_DIRECTUS_ADMIN_EMAIL" ]] || missing+=("DIRECTUS_ADMIN_EMAIL")
   [[ -n "$OLD_DIRECTUS_ADMIN_PASSWORD" ]] || missing+=("DIRECTUS_ADMIN_PASSWORD")
-  [[ -n "$CLIENT_SECRET" ]] || missing+=("KEYCLOAK_CLIENT_SECRET")
-  [[ -n "$COCO_PASSWORD" ]] || missing+=("COCO_PASSWORD")
   [[ -n "$OLD_SSR_SECRET" ]] || missing+=("SSR_OIDC_SESSION_SECRET")
   (( ${#missing[@]} == 0 )) || die "old .env is missing: ${missing[*]}"
 }
@@ -543,18 +549,12 @@ cmd_init() {
 
   ask_path OLD_SPECIES_DIR "Old Tcas checkout" \
     "$cfg_old" valid_old_checkout "Enter a directory containing .env"
-  local old_public old_species old_realm old_client
+  local old_public old_species
   old_public=$(env_get "$OLD_SPECIES_DIR/.env" PUBLIC_SERVER || true)
   if [[ -z "$old_public" ]]; then
     old_public=$(env_get "$OLD_SPECIES_DIR/.env" TCAS_URL || true)
   fi
   old_species=$(env_get "$OLD_SPECIES_DIR/.env" MAIN_SPECIES || true)
-  old_realm=$(env_get "$OLD_SPECIES_DIR/.env" KEYCLOAK_REALM || true)
-  old_client=$(env_get "$OLD_SPECIES_DIR/.env" KEYCLOAK_CLIENT_ID || true)
-  local old_secret old_coco_user old_coco_pass
-  old_secret=$(env_get "$OLD_SPECIES_DIR/.env" KEYCLOAK_CLIENT_SECRET || true)
-  old_coco_user=$(env_get "$OLD_SPECIES_DIR/.env" COCO_USERNAME || true)
-  old_coco_pass=$(env_get "$OLD_SPECIES_DIR/.env" COCO_PASSWORD || true)
   ask_path NEW_WORKSPACE "New workspace" \
     "$ws_default" valid_new_workspace "Must be outside the old checkout"
   ask_path BACKUP_DIR "Backup directory" \
@@ -575,11 +575,11 @@ cmd_init() {
   NEW_ES_PORT="${NEW_ES_PORT:-${cfg_es:-9204}}"
   NEW_PROJECT="${NEW_PROJECT:-${cfg_project:-tcas}}"
   SPECIES_CODE="${cfg_species:-${old_species:-Tcas}}"
-  REALM="${KEYCLOAK_REALM:-${cfg_realm:-${old_realm:-ibb}}}"
-  CLIENT_ID="${KEYCLOAK_CLIENT_ID:-${cfg_client:-${old_client:-ibb-client}}}"
-  CLIENT_SECRET="${KEYCLOAK_CLIENT_SECRET:-${CLIENT_SECRET:-${cfg_client_secret:-$old_secret}}}"
-  COCO_USERNAME="${COCO_USERNAME:-${cfg_coco_user:-${old_coco_user:-coco}}}"
-  COCO_PASSWORD="${COCO_PASSWORD:-${cfg_coco_pass:-$old_coco_pass}}"
+  REALM="${KEYCLOAK_REALM:-${cfg_realm:-}}"
+  CLIENT_ID="${KEYCLOAK_CLIENT_ID:-${cfg_client:-}}"
+  CLIENT_SECRET="${KEYCLOAK_CLIENT_SECRET:-${CLIENT_SECRET:-${cfg_client_secret:-}}}"
+  COCO_USERNAME="${COCO_USERNAME:-${cfg_coco_user:-coco}}"
+  COCO_PASSWORD="${COCO_PASSWORD:-${cfg_coco_pass:-}}"
   ES_MODE="${ES_MODE:-${cfg_es_mode:-snapshot}}"
   IMAGE_MODE="${IMAGE_MODE:-${cfg_image_mode:-auto}}"
   EMOBASE_WEB_IMAGE="${EMOBASE_WEB_IMAGE:-${cfg_web:-ghcr.io/emobase/emobase-web:dev}}"
@@ -590,12 +590,7 @@ cmd_init() {
   valid_project "$NEW_PROJECT" || die "invalid NEW_PROJECT: $NEW_PROJECT"
   valid_es_mode "$ES_MODE" || die "invalid ES_MODE: $ES_MODE"
   valid_image_mode "$IMAGE_MODE" || die "invalid IMAGE_MODE: $IMAGE_MODE"
-  [[ -n "$SPECIES_CODE" && -n "$REALM" && -n "$CLIENT_ID" ]] \
-    || die "SPECIES_CODE, KEYCLOAK_REALM and KEYCLOAK_CLIENT_ID must not be empty"
-  [[ -n "$CLIENT_SECRET" ]] \
-    || die "KEYCLOAK_CLIENT_SECRET is required; copy it from the portal's realm/client"
-  [[ -n "$COCO_PASSWORD" ]] \
-    || die "COCO_PASSWORD is required; copy it from the portal's realm/client"
+  [[ -n "$SPECIES_CODE" ]] || die "SPECIES_CODE must not be empty"
 
   if (( DRY_RUN )); then
     log "would write $CONFIG"
@@ -777,9 +772,6 @@ cmd_check() {
       die "could not determine image layout for $OLD_IMAGE_PATH"
       ;;
   esac
-
-  [[ -n "$CLIENT_SECRET" ]] || warn \
-    "no Keycloak admin credentials; prepare will stop"
 
   log "checking new ports"
   [[ "$NEW_HTTP_PORT" != "$OLD_HTTP_PORT" ]] \
@@ -967,8 +959,6 @@ write_new_env() {
   DIRECTUS_ADMIN_EMAIL="$OLD_DIRECTUS_ADMIN_EMAIL"
   DIRECTUS_ADMIN_PASSWORD="$OLD_DIRECTUS_ADMIN_PASSWORD"
   SSR_OIDC_SESSION_SECRET="$OLD_SSR_SECRET"
-  COCO_USERNAME="$OLD_COCO_USER"
-  COCO_PASSWORD="$OLD_COCO_PASSWORD"
   HTTP_PORT="$NEW_HTTP_PORT"
   COMPOSE_PROJECT_NAME="$NEW_PROJECT"
   COMPOSE_FILE="$compose_file"

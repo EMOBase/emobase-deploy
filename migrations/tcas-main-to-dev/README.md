@@ -76,10 +76,9 @@ default. All other values use defaults or the existing config; edit
 Continue with Step 3 to configure the realm and copy its values into
 `migration.env`.
 
-`SPECIES_CODE` is taken from the old `.env` (otherwise `Tcas`), and
-`KEYCLOAK_REALM`/`KEYCLOAK_CLIENT_ID` come from its Keycloak values (otherwise
-`ibb`/`ibb-client`). Step 3 replaces the realm values if the portal realm uses
-different ones.
+`SPECIES_CODE` is taken from the old `.env` (otherwise `Tcas`). The realm,
+client and secret stay empty: they belong to the portal realm, not the old
+stack, and Step 3 fills them.
 
 `migration.env` is ignored by git. The values are:
 
@@ -94,8 +93,9 @@ different ones.
 | `NEW_HTTP_PORT` | `9092` | New species host port |
 | `NEW_ES_PORT` | `9204` | New infra Elasticsearch host port |
 | `NEW_PROJECT` | `tcas` | Compose project; must differ from the old one |
-| `SPECIES_CODE`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | from old `.env` | Species code and the portal realm/client credentials |
-| `COCO_USERNAME`, `COCO_PASSWORD` | old `.env` / `coco` | Seed user created on the portal |
+| `SPECIES_CODE` | old `.env` | Species code |
+| `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | empty | Portal realm and client; filled in Step 3 |
+| `COCO_USERNAME`, `COCO_PASSWORD` | `coco` / empty | Portal seed user; filled in Step 3 |
 | `ES_MODE` | `snapshot` | How indices move; see `migration.env.example` |
 | `IMAGE_MODE` | `auto` | How images are shared or copied; see `migration.env.example` |
 | `EMOBASE_WEB_IMAGE` | `ghcr.io/emobase/emobase-web:dev` | Web image; pin a release or SHA for a long-lived deployment |
@@ -123,18 +123,13 @@ creates whatever is missing. The origin is required and is never read from a
 local species checkout:
 
 ```bash
-emobase keycloak config-species Tcas \
-  --realm <KEYCLOAK_REALM> \
-  --client-id <KEYCLOAK_CLIENT_ID> \
-  --origin <TCAS_URL>
+emobase keycloak config-species Tcas --origin <TCAS_URL>
 ```
 
-`KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID` and `TCAS_URL` are in `migration.env`
-from Step 2. Omit `--realm` and `--client-id` when they are `emobase-tcas` and
-`emobase-tcas-client`. If `migration.env` shows `ibb`/`ibb-client` only because
-the old `.env` had no Keycloak values, omit both flags so the species defaults
-are used. Use the URL the Tcas site actually serves, for example
-`https://tdom.emobase.uni-goettingen.de`.
+The realm and client default to `emobase-tcas` and `emobase-tcas-client`. If
+the portal realm uses different names, add `--realm` and `--client-id` and use
+the values you copy into `migration.env`. Use the URL the Tcas site actually
+serves, for example `https://tdom.emobase.uni-goettingen.de`.
 
 It asks for the seed user, with `coco` as the default:
 
@@ -190,8 +185,8 @@ copied, keep the old Keycloak running until the switch; otherwise it can stay
 stopped. If the old Keycloak is a separate database, its users are not copied;
 create or link them in the portal realm.
 
-Step 2 filled `KEYCLOAK_CLIENT_SECRET` and `COCO_PASSWORD` from the old `.env`;
-replace them here when this step created, rotated or reset them.
+Step 2 left the Keycloak values empty. Copy the values printed here before
+`check`, so `prepare` can write them into the new stack `.env`.
 
 ## 4. Preflight check
 

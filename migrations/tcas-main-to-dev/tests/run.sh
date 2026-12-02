@@ -289,9 +289,11 @@ contains "$init_content" "OLD_SPECIES_DIR=$old_abs"
 contains "$init_content" "NEW_WORKSPACE=$ws_abs"
 contains "$init_content" "KEYCLOAK_PUBLIC_URL=https://portal.init/keycloak"
 contains "$init_content" "NEW_PROJECT=tcas"
-contains "$init_content" "KEYCLOAK_REALM=ibb"
-contains "$init_content" "KEYCLOAK_CLIENT_ID=ibb-client"
-contains "$init_content" "KEYCLOAK_CLIENT_SECRET=old-client-secret"
+contains "$init_content" "KEYCLOAK_REALM="
+contains "$init_content" "KEYCLOAK_CLIENT_ID="
+contains "$init_content" "KEYCLOAK_CLIENT_SECRET="
+not_contains "$init_content" "old-client-secret"
+not_contains "$init_content" "old-coco-password"
 contains "$init_out" "Next:"
 
 pass "init upgrades legacy realm keys"
@@ -384,6 +386,31 @@ with open(target, "w", encoding="utf-8") as handle:
 PY
 out=$(run_cfg "legacy check" "$legacy_check_cfg" check)
 contains "$out" "new project: tcastest"
+
+pass "check requires the portal Keycloak values"
+missing_cfg="$TMP/migration-missing-kc.env"
+python3 - "$TMP/migration.env" "$missing_cfg" <<'PY'
+import sys
+
+source, target = sys.argv[1], sys.argv[2]
+keys = ("KEYCLOAK_REALM", "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET", "COCO_PASSWORD")
+with open(source, encoding="utf-8") as handle:
+    lines = handle.readlines()
+with open(target, "w", encoding="utf-8") as handle:
+    for line in lines:
+        key = line.split("=", 1)[0]
+        if key in keys:
+            handle.write(key + "=\n")
+        else:
+            handle.write(line)
+PY
+if bash "$SCRIPT" --config "$missing_cfg" check >/dev/null 2>&1; then
+  fail "check accepted an empty portal realm"
+fi
+out=$(bash "$SCRIPT" --config "$missing_cfg" check 2>&1 || true)
+contains "$out" "migration.env is missing"
+contains "$out" "KEYCLOAK_REALM"
+contains "$out" "Step 3"
 
 pass "dry-run prepare does not copy data"
 reset_mock_log
