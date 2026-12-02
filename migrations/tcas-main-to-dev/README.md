@@ -118,40 +118,21 @@ materializes the images into the new `./images`.
 
 ## 3. Configure the realm and client
 
-The realm and client may already exist. Run on the portal host; the command
-creates whatever is missing. The origin is required and is never read from a
-local species checkout:
+Run on the portal host:
 
 ```bash
 emobase keycloak config-species Tcas --origin <TCAS_URL>
 ```
 
-The realm and client default to `emobase-tcas` and `emobase-tcas-client`. If
-the portal realm uses different names, add `--realm` and `--client-id` and use
-the values you copy into `migration.env`. Use the URL the Tcas site actually
-serves, for example `https://tdom.emobase.uni-goettingen.de`.
+Use the URL the site actually serves, from `PUBLIC_SERVER` in the old `.env`.
+The realm and client default to `emobase-tcas` and `emobase-tcas-client`; pass
+`--realm` and `--client-id` if the portal uses different names. The seed user
+defaults to `coco`.
 
-It asks for the seed user, with `coco` as the default:
+It reports the existing realm, client and user before changing anything. If the
+user exists, decline the password reset unless you need a new one.
 
-```text
-Coco username [coco]:
-```
-
-Before changing anything it prints what it found for the realm, client and
-user. If the user exists, it then asks whether to reset the password. It makes
-the missing pieces:
-
-- Realm missing: create it.
-- Client missing: create it with a generated secret.
-- Client exists: keep its secret and add the species origin when it is missing.
-- Seed user missing: create it with a generated password.
-- Seed user exists: ask whether to reset the password.
-  - **Yes**: reset it and print the actual `COCO_PASSWORD`.
-  - **No**: keep it and print `COCO_PASSWORD=********`.
-
-It then prints the `KEYCLOAK_*` / `COCO_*` block. `migration.env` uses the same
-keys, so replace the matching lines in `migration.env` with the printed values
-before `check`:
+Copy the printed block into `migration.env` before `check`:
 
 ```dotenv
 KEYCLOAK_PUBLIC_URL=...
@@ -162,31 +143,11 @@ COCO_USERNAME=...
 COCO_PASSWORD=...
 ```
 
-If you declined the password reset, `COCO_PASSWORD=********`; keep the value
-already in `migration.env`. The client allows `https://<TCAS_URL>/*` as a
-redirect URI and web origin.
+The keys match, so replace the corresponding lines. If you declined the reset,
+`COCO_PASSWORD=********`; keep the value already in `migration.env`.
 
-For unattended use, add `--realm`, `--client-id`, `--coco-username` and one of
-`--coco-password '<value>'` or `--reset-coco-password`. `--rotate-secret`
-replaces an existing client secret.
-
-Resetting the seed password changes that login. Do not reset a realm shared
-with a running old stack; use `--coco-password '<value>'` to choose a known
-value instead.
-
-Without the CLI, the client secret is under `Clients` → `<CLIENT_ID>` →
-`Credentials` → `Client secret` in the portal Keycloak admin console. The
-`coco` password cannot be read back; use the value recorded when the realm was
-created, or reset it in `Users` → `coco` → `Credentials`.
-
-The migration uses only the portal Keycloak. It does not read, copy or restart
-the old Tcas Keycloak. If the old stack still needs logins while data is
-copied, keep the old Keycloak running until the switch; otherwise it can stay
-stopped. If the old Keycloak is a separate database, its users are not copied;
-create or link them in the portal realm.
-
-Step 2 left the Keycloak values empty. Copy the values printed here before
-`check`, so `prepare` can write them into the new stack `.env`.
+The migration uses only the portal Keycloak; the old Tcas Keycloak is not read,
+copied or restarted.
 
 ## 4. Preflight check
 
