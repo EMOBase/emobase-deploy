@@ -204,7 +204,6 @@ checkouts and configuration:
 
 After `prepare`:
 
-- The old site is still serving on 443.
 - Nothing new is running; no data has been copied.
 
 ## 6. Install the CLI and check the new configuration
