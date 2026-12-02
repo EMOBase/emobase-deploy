@@ -406,10 +406,12 @@ Then delete this migration folder.
   `KEYCLOAK_REALM`/`KEYCLOAK_CLIENT_ID` do not match the portal realm.
 - **400 Bad Request, "Size of a request header field exceeds server limit"**:
   the browser is sending too many or too large cookies, often because old
-  and new site cookies share the same host. Raise the proxy's header limit
-  (for example nginx `large_client_header_buffers 4 16k`) and clear site data
-  for the host or use a fresh browser profile. There is no application-level
-  guard: the proxy rejects the request before it reaches the app.
+  and new site cookies share the same host. Raise the header limit at every
+  proxy in front of the stack — Apache (`LimitRequestFieldSize` /
+  `LimitRequestLine`) and nginx (`large_client_header_buffers 4 16k`) — or
+  clear site data for the host / use a fresh browser profile. There is no
+  application-level guard: the proxy rejects the request before it reaches
+  the app.
 - **Login ends at `/api/auth/error?error=Configuration`, `fe` log says
   `UNABLE_TO_VERIFY_LEAF_SIGNATURE` or `ENOTFOUND`**: the app container cannot
   reach `KEYCLOAK_PUBLIC_URL`. Leave `KEYCLOAK_INTERNAL_URL` empty so it uses
