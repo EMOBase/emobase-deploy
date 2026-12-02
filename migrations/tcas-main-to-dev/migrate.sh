@@ -1407,10 +1407,10 @@ cmd_verify() {
     [[ -n "$table" ]] || continue
     old_count=$(old_compose exec -T mysql sh -c \
       "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" $OLD_DIRECTUS_DB -N -e 'SELECT COUNT(*) FROM \`$table\`;'" \
-      2>/dev/null || true)
+      2>/dev/null < /dev/null || true)
     new_count=$(infra_compose exec -T mysql sh -c \
       "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" $NEW_DIRECTUS_DB -N -e 'SELECT COUNT(*) FROM \`$table\`;'" \
-      2>/dev/null || true)
+      2>/dev/null < /dev/null || true)
     old_count=$(printf '%s' "${old_count:-}" | tr -d '[:space:]')
     new_count=$(printf '%s' "${new_count:-}" | tr -d '[:space:]')
     collection_checked=$((collection_checked + 1))
