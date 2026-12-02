@@ -349,7 +349,7 @@ PY
   OLD_DIRECTUS_ADMIN_PASSWORD=$(env_get "$OLD_ENV" DIRECTUS_ADMIN_PASSWORD || true)
   CLIENT_SECRET="${KEYCLOAK_CLIENT_SECRET:-${CLIENT_SECRET:-}}"
   OLD_SSR_SECRET=$(env_get "$OLD_ENV" SSR_OIDC_SESSION_SECRET || true)
-  COCO_USERNAME="${COCO_USERNAME:-coco}"
+  COCO_USERNAME="${COCO_USERNAME:-}"
   OLD_UID=$(env_get "$OLD_ENV" UID || true)
   OLD_GID=$(env_get "$OLD_ENV" GID || true)
 
@@ -443,6 +443,7 @@ require_keycloak_values() {
   [[ -n "$REALM" ]] || missing+=("KEYCLOAK_REALM")
   [[ -n "$CLIENT_ID" ]] || missing+=("KEYCLOAK_CLIENT_ID")
   [[ -n "$CLIENT_SECRET" ]] || missing+=("KEYCLOAK_CLIENT_SECRET")
+  [[ -n "$COCO_USERNAME" ]] || missing+=("COCO_USERNAME")
   [[ -n "$COCO_PASSWORD" ]] || missing+=("COCO_PASSWORD")
   (( ${#missing[@]} == 0 )) \
     || die "migration.env is missing: ${missing[*]}; configure the realm on the portal host and copy the values (Step 3)"
@@ -578,7 +579,7 @@ cmd_init() {
   REALM="${KEYCLOAK_REALM:-${cfg_realm:-}}"
   CLIENT_ID="${KEYCLOAK_CLIENT_ID:-${cfg_client:-}}"
   CLIENT_SECRET="${KEYCLOAK_CLIENT_SECRET:-${CLIENT_SECRET:-${cfg_client_secret:-}}}"
-  COCO_USERNAME="${COCO_USERNAME:-${cfg_coco_user:-coco}}"
+  COCO_USERNAME="${COCO_USERNAME:-${cfg_coco_user:-}}"
   COCO_PASSWORD="${COCO_PASSWORD:-${cfg_coco_pass:-}}"
   ES_MODE="${ES_MODE:-${cfg_es_mode:-snapshot}}"
   IMAGE_MODE="${IMAGE_MODE:-${cfg_image_mode:-auto}}"

@@ -292,8 +292,10 @@ contains "$init_content" "NEW_PROJECT=tcas"
 contains "$init_content" "KEYCLOAK_REALM="
 contains "$init_content" "KEYCLOAK_CLIENT_ID="
 contains "$init_content" "KEYCLOAK_CLIENT_SECRET="
+contains "$init_content" "COCO_USERNAME="
 not_contains "$init_content" "old-client-secret"
 not_contains "$init_content" "old-coco-password"
+not_contains "$init_content" "COCO_USERNAME=coco"
 contains "$init_out" "Next:"
 
 pass "init upgrades legacy realm keys"
@@ -393,7 +395,8 @@ python3 - "$TMP/migration.env" "$missing_cfg" <<'PY'
 import sys
 
 source, target = sys.argv[1], sys.argv[2]
-keys = ("KEYCLOAK_REALM", "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET", "COCO_PASSWORD")
+keys = ("KEYCLOAK_REALM", "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET",
+        "COCO_USERNAME", "COCO_PASSWORD")
 with open(source, encoding="utf-8") as handle:
     lines = handle.readlines()
 with open(target, "w", encoding="utf-8") as handle:

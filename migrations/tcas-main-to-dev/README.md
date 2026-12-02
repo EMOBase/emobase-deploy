@@ -77,8 +77,8 @@ Continue with Step 3 to configure the realm and copy its values into
 `migration.env`.
 
 `SPECIES_CODE` is taken from the old `.env` (otherwise `Tcas`). The realm,
-client and secret stay empty: they belong to the portal realm, not the old
-stack, and Step 3 fills them.
+client, secret and seed user stay empty: they belong to the portal realm, not
+the old stack, and Step 3 fills them.
 
 `migration.env` is ignored by git. The values are:
 
@@ -95,7 +95,7 @@ stack, and Step 3 fills them.
 | `NEW_PROJECT` | `tcas` | Compose project; must differ from the old one |
 | `SPECIES_CODE` | old `.env` | Species code |
 | `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | empty | Portal realm and client; filled in Step 3 |
-| `COCO_USERNAME`, `COCO_PASSWORD` | `coco` / empty | Portal seed user; filled in Step 3 |
+| `COCO_USERNAME`, `COCO_PASSWORD` | empty | Portal seed user; filled in Step 3 |
 | `ES_MODE` | `snapshot` | How indices move; see `migration.env.example` |
 | `IMAGE_MODE` | `auto` | How images are shared or copied; see `migration.env.example` |
 | `EMOBASE_WEB_IMAGE` | `ghcr.io/emobase/emobase-web:dev` | Web image; pin a release or SHA for a long-lived deployment |
