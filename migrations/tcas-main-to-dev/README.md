@@ -33,7 +33,8 @@ Stop before changing anything if any of these is false.
   has no genomics, JBrowse2 or BLAST data.
 
 - The realm and client already exist in the portal Keycloak. Create them on the
-  portal host, or in the admin UI, before `prepare`. Their credentials
+  portal host, or in the admin UI, **before `./migrate.sh init`**, because
+  `init` needs `CLIENT_SECRET` and `COCO_PASSWORD`. Their credentials
   (`REALM`, `CLIENT_ID`, `CLIENT_SECRET`, `COCO_*`) go into `migration.env`.
 
 - The portal Keycloak client allows this species origin
@@ -57,6 +58,28 @@ Stop before changing anything if any of these is false.
 
 - The old `mysql` and `es` services are running, and the old Directus volume
   exists.
+
+If the realm already exists:
+
+- **Client secret**: open the portal Keycloak admin console and go to
+  `Clients` → `<CLIENT_ID>` → `Credentials` → `Client secret`. You can also
+  read it with `kcadm`:
+
+  ```bash
+  kcadm get clients -r <REALM> -q clientId=<CLIENT_ID> --fields id
+  kcadm get clients/<id>/client-secret -r <REALM>
+  ```
+
+- **`coco` password**: Keycloak stores a hash, so the existing password cannot
+  be read back. Use the value recorded when the realm was created — the
+  `emobase keycloak realm create` output, or `COCO_PASSWORD` in the portal or
+  species `.env`. If it was lost, set a new password in Keycloak
+  (`Users` → `coco` → `Credentials`) and put that value in `migration.env`.
+  Do not reset it if the realm is shared with a running old stack.
+
+`./migrate.sh init` uses `KEYCLOAK_CLIENT_SECRET` and `COCO_PASSWORD` from the
+old `.env` as defaults. If the portal realm uses different values, edit
+`migration.env` after `init` and before `check`/`prepare`.
 
 ## 2. Get the new checkout and configure
 
