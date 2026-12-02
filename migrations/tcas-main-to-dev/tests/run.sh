@@ -190,6 +190,22 @@ if [[ "${1:-}" == "compose" ]]; then
         printf 'ERROR 1045 (28000): Access denied for user '\''root'\''\n' >&2
         exit 1
       fi
+      if [[ -n "${MOCK_VERIFY_OK:-}" ]]; then
+        case "$*" in
+          *"information_schema.tables"*)
+            printf 'examples\nlinks\nresource_sections\nsite_info\nlogo\n'
+            exit 0
+            ;;
+          *"directus_users"*|*"directus_files"*|*"COUNT(*)"*)
+            printf '1\n'
+            exit 0
+            ;;
+        esac
+      fi
+      exit 0
+      ;;
+    *" exec "*"/directus/uploads"*)
+      [[ -n "${MOCK_VERIFY_OK:-}" ]] && printf '1\n'
       exit 0
       ;;
     *" exec "*|*" run "*)
@@ -227,7 +243,25 @@ case "$*" in
     printf '{"data":[]}\n'
     ;;
   *"/_cat/indices"*)
-    printf 'index docs.count store.size\n'
+    if [[ -n "${MOCK_VERIFY_OK:-}" ]]; then
+      if [[ "$*" == *":9202"* ]]; then
+        printf '%s\n' \
+          imageservice-metadata-community \
+          ontologyservice-ontologies-go-nodes-1 \
+          phenotypeservice-lethality \
+          publicationservice-publications \
+          goannotationservice-annotations-drosophila
+      else
+        printf '%s\n' \
+          tcastest-imageservice-metadata-community \
+          tcastest-ontologyservice-ontologies-go-nodes-1 \
+          tcastest-phenotypeservice-lethality \
+          tcastest-publicationservice-publications \
+          tcastest-goannotationservice-drosophila
+      fi
+    else
+      printf 'index docs.count store.size\n'
+    fi
     ;;
   *"-I"*"/keycloak/realms/"*)
     printf '405 Method Not Allowed\n' >&2
@@ -504,13 +538,23 @@ contains "$out" "not running"
 
 pass "verify uses GET for Keycloak"
 reset_mock_log
-out=$(run verify verify)
+out=$(MOCK_VERIFY_OK=1 run_cfg "verify" "$TMP/migration.env" verify)
 contains "$out" "New stack:"
 contains "$out" "127.0.0.1:19092"
 contains "$out" "Directus users:"
 contains "$out" "new /"
+contains "$out" "Directus collections: 5 checked (all match)"
+contains "$out" "Verification passed"
+contains "$out" "./migrate.sh finish"
 not_contains "$out" "Keycloak realm ibb is not reachable"
 ! mock_has_mutations || fail "verify executed a mutating command"
+
+pass "verify fails when the data counts cannot be read"
+if out=$(bash "$SCRIPT" --config "$TMP/migration.env" verify 2>&1); then
+  fail "verify passed without old/new counts"
+fi
+contains "$out" "Verification failed"
+not_contains "$out" "Next:"
 
 pass "prepare writes the expected env without data"
 reset_mock_log

@@ -1295,26 +1295,45 @@ Then move the new stack to the old port and stop the old stack:
 EOF
 }
 
+verify_problem() {
+  warn "$*"
+  verify_failed=1
+}
+
+print_verify_result() {
+  if (( $1 )); then
+    printf '\n❌ Verification failed\n\nDo not run finish. Fix the issues above, then verify again.\n'
+  else
+    printf '\n✅ Verification passed\n\nNext:\n  ./migrate.sh finish\n'
+  fi
+}
+
 cmd_verify() {
   load_context
+  local verify_failed=0
   log "local checks on the new stack"
   if ! new_compose ps --status running --services 2>/dev/null | grep -qx nginx; then
-    die "the new species stack is not running"
+    verify_problem "the new species stack is not running"
+    print_verify_result "$verify_failed"
+    return 1
   fi
 
   local base="http://127.0.0.1:$NEW_HTTP_PORT"
 
-  curl -fsS -H "Host: $TCAS_HOST" -o /dev/null "$base/" \
-    || die "new stack is not reachable at $base with Host: $TCAS_HOST"
+  if ! curl -fsS -H "Host: $TCAS_HOST" -o /dev/null "$base/" 2>/dev/null; then
+    verify_problem "new stack is not reachable at $base with Host: $TCAS_HOST"
+    print_verify_result "$verify_failed"
+    return 1
+  fi
 
   curl -fsS -H "Host: $TCAS_HOST" -o /dev/null \
-    "$base/ibb/directus/server/health" \
-    || warn "Directus health failed at $base/ibb/directus/server/health"
+    "$base/ibb/directus/server/health" 2>/dev/null \
+    || verify_problem "Directus health failed at $base/ibb/directus/server/health"
 
   # Keycloak rejects HEAD with 405, so use GET on the discovery document.
   curl -fsS -o /dev/null \
-    "$KEYCLOAK_PUBLIC_URL/realms/$REALM/.well-known/openid-configuration" \
-    || warn "Keycloak realm $REALM is not reachable at $KEYCLOAK_PUBLIC_URL"
+    "$KEYCLOAK_PUBLIC_URL/realms/$REALM/.well-known/openid-configuration" 2>/dev/null \
+    || verify_problem "Keycloak realm $REALM is not reachable at $KEYCLOAK_PUBLIC_URL"
 
   local users files uploads indices
   local old_users old_files old_uploads
@@ -1375,6 +1394,39 @@ cmd_verify() {
     es_note=" (${restored:-?} restored, $extra created by services)"
   fi
 
+  local old_tables new_tables all_tables table old_count new_count
+  local collection_checked=0 collection_problems="" collection_status="all match"
+  old_tables=$(old_compose exec -T mysql sh -c \
+    "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" -N -e \"SELECT table_name FROM information_schema.tables WHERE table_schema='$OLD_DIRECTUS_DB' AND table_type='BASE TABLE' AND LEFT(table_name,9) <> 'directus_' ORDER BY table_name;\"" \
+    2>/dev/null || true)
+  new_tables=$(infra_compose exec -T mysql sh -c \
+    "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" -N -e \"SELECT table_name FROM information_schema.tables WHERE table_schema='$NEW_DIRECTUS_DB' AND table_type='BASE TABLE' AND LEFT(table_name,9) <> 'directus_' ORDER BY table_name;\"" \
+    2>/dev/null || true)
+  all_tables=$(printf '%s\n%s\n' "$old_tables" "$new_tables" | sed '/^$/d' | sort -u)
+  while IFS= read -r table; do
+    [[ -n "$table" ]] || continue
+    old_count=$(old_compose exec -T mysql sh -c \
+      "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" $OLD_DIRECTUS_DB -N -e 'SELECT COUNT(*) FROM \`$table\`;'" \
+      2>/dev/null || true)
+    new_count=$(infra_compose exec -T mysql sh -c \
+      "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" $NEW_DIRECTUS_DB -N -e 'SELECT COUNT(*) FROM \`$table\`;'" \
+      2>/dev/null || true)
+    old_count=$(printf '%s' "${old_count:-}" | tr -d '[:space:]')
+    new_count=$(printf '%s' "${new_count:-}" | tr -d '[:space:]')
+    collection_checked=$((collection_checked + 1))
+    if [[ -z "$old_count" || -z "$new_count" || "$old_count" != "$new_count" ]]; then
+      collection_problems+="  $table: ${new_count:-missing} new / ${old_count:-missing} old"$'\n'
+    fi
+  done <<< "$all_tables"
+  if [[ -n "$collection_problems" ]]; then
+    collection_status="differences"
+    verify_problem "Directus collection counts differ:"
+    printf '%s' "$collection_problems" >&2
+  elif (( collection_checked == 0 )); then
+    collection_status="could not read"
+    verify_problem "could not read Directus collection counts"
+  fi
+
   users=$(printf '%s' "${users:-}" | tr -d '[:space:]')
   files=$(printf '%s' "${files:-}" | tr -d '[:space:]')
   uploads=$(printf '%s' "${uploads:-}" | tr -d '[:space:]')
@@ -1388,17 +1440,17 @@ cmd_verify() {
   if [[ -n "$uploads" && -n "$old_uploads" && "$uploads" != "$old_uploads" ]]; then counts_differ=1; fi
   if [[ -n "$old_names" && "$restored" != "$old_total" ]]; then
     counts_differ=1
-    warn "only $restored of $old_total old Elasticsearch indices are present in the new stack"
+    verify_problem "only $restored of $old_total old Elasticsearch indices are present in the new stack"
   fi
 
   if [[ -z "$old_users" || -z "$old_files" || -z "$old_uploads" ]]; then
-    warn "could not read all old Directus counts; compare manually"
+    verify_problem "could not read all old Directus counts"
   fi
   if [[ -z "$old_names" ]]; then
-    warn "could not read old Elasticsearch indices; compare manually"
+    verify_problem "could not read old Elasticsearch indices"
   fi
   if (( counts_differ )); then
-    warn "counts differ. The old site may have received new data during the copy, or the copy may be incomplete. Check before running finish."
+    verify_problem "counts differ. The old site may have received new data during the copy, or the copy may be incomplete. Check before running finish."
   fi
 
   cat <<EOF
@@ -1411,11 +1463,16 @@ Directus users: ${users:-?} new / ${old_users:-?} old
 Directus files: ${files:-?} new / ${old_files:-?} old
 Uploads:        ${uploads:-?} new / ${old_uploads:-?} old
 ES indices:     ${indices:-0} new / ${old_total:-?} old${es_note}
+Directus collections: ${collection_checked} checked (${collection_status})
 
-The old stack is still running. If verification fails, do not run finish.
-If everything passes:
-  ./migrate.sh finish
+The old stack is still running.
 EOF
+
+  print_verify_result "$verify_failed"
+  if (( verify_failed )); then
+    return 1
+  fi
+  return 0
 }
 
 cmd_finish() {
