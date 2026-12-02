@@ -295,8 +295,8 @@ load_context() {
   NEW_PROJECT="${NEW_PROJECT:-tcas}"
   NEW_HTTP_PORT="${NEW_HTTP_PORT:-9092}"
   NEW_ES_PORT="${NEW_ES_PORT:-9204}"
-  REALM="${REALM:-ibb}"
-  CLIENT_ID="${CLIENT_ID:-ibb-client}"
+  REALM="${KEYCLOAK_REALM:-${REALM:-ibb}}"
+  CLIENT_ID="${KEYCLOAK_CLIENT_ID:-${CLIENT_ID:-ibb-client}}"
   ES_MODE="${ES_MODE:-snapshot}"
   IMAGE_MODE="${IMAGE_MODE:-auto}"
   IMAGE_MOUNT_SOURCE="${IMAGE_MOUNT_SOURCE:-}"
@@ -348,7 +348,7 @@ PY
   OLD_DIRECTUS_ADMIN_EMAIL=$(env_get "$OLD_ENV" DIRECTUS_ADMIN_EMAIL || true)
   OLD_DIRECTUS_ADMIN_PASSWORD=$(env_get "$OLD_ENV" DIRECTUS_ADMIN_PASSWORD || true)
   OLD_CLIENT_SECRET=$(env_get "$OLD_ENV" KEYCLOAK_CLIENT_SECRET || true)
-  CLIENT_SECRET="${CLIENT_SECRET:-$OLD_CLIENT_SECRET}"
+  CLIENT_SECRET="${KEYCLOAK_CLIENT_SECRET:-${CLIENT_SECRET:-$OLD_CLIENT_SECRET}}"
   OLD_SSR_SECRET=$(env_get "$OLD_ENV" SSR_OIDC_SESSION_SECRET || true)
   OLD_COCO_USER=$(env_get "$OLD_ENV" COCO_USERNAME || true)
   OLD_COCO_PASSWORD=$(env_get "$OLD_ENV" COCO_PASSWORD || true)
@@ -446,7 +446,7 @@ require_old_values() {
   [[ -n "$OLD_DIRECTUS_SECRET" ]] || missing+=("DIRECTUS_SECRET")
   [[ -n "$OLD_DIRECTUS_ADMIN_EMAIL" ]] || missing+=("DIRECTUS_ADMIN_EMAIL")
   [[ -n "$OLD_DIRECTUS_ADMIN_PASSWORD" ]] || missing+=("DIRECTUS_ADMIN_PASSWORD")
-  [[ -n "$CLIENT_SECRET" ]] || missing+=("CLIENT_SECRET")
+  [[ -n "$CLIENT_SECRET" ]] || missing+=("KEYCLOAK_CLIENT_SECRET")
   [[ -n "$COCO_PASSWORD" ]] || missing+=("COCO_PASSWORD")
   [[ -n "$OLD_SSR_SECRET" ]] || missing+=("SSR_OIDC_SESSION_SECRET")
   (( ${#missing[@]} == 0 )) || die "old .env is missing: ${missing[*]}"
@@ -526,9 +526,12 @@ cmd_init() {
   cfg_es=$(env_get "$CONFIG" NEW_ES_PORT || true)
   cfg_project=$(env_get "$CONFIG" NEW_PROJECT || true)
   cfg_species=$(env_get "$CONFIG" SPECIES_CODE || true)
-  cfg_realm=$(env_get "$CONFIG" REALM || true)
-  cfg_client=$(env_get "$CONFIG" CLIENT_ID || true)
-  cfg_client_secret=$(env_get "$CONFIG" CLIENT_SECRET || true)
+  cfg_realm=$(env_get "$CONFIG" KEYCLOAK_REALM || true)
+  [[ -n "$cfg_realm" ]] || cfg_realm=$(env_get "$CONFIG" REALM || true)
+  cfg_client=$(env_get "$CONFIG" KEYCLOAK_CLIENT_ID || true)
+  [[ -n "$cfg_client" ]] || cfg_client=$(env_get "$CONFIG" CLIENT_ID || true)
+  cfg_client_secret=$(env_get "$CONFIG" KEYCLOAK_CLIENT_SECRET || true)
+  [[ -n "$cfg_client_secret" ]] || cfg_client_secret=$(env_get "$CONFIG" CLIENT_SECRET || true)
   cfg_coco_user=$(env_get "$CONFIG" COCO_USERNAME || true)
   cfg_coco_pass=$(env_get "$CONFIG" COCO_PASSWORD || true)
   cfg_es_mode=$(env_get "$CONFIG" ES_MODE || true)
@@ -572,9 +575,9 @@ cmd_init() {
   NEW_ES_PORT="${NEW_ES_PORT:-${cfg_es:-9204}}"
   NEW_PROJECT="${NEW_PROJECT:-${cfg_project:-tcas}}"
   SPECIES_CODE="${cfg_species:-${old_species:-Tcas}}"
-  REALM="${cfg_realm:-${old_realm:-ibb}}"
-  CLIENT_ID="${cfg_client:-${old_client:-ibb-client}}"
-  CLIENT_SECRET="${CLIENT_SECRET:-${cfg_client_secret:-$old_secret}}"
+  REALM="${KEYCLOAK_REALM:-${cfg_realm:-${old_realm:-ibb}}}"
+  CLIENT_ID="${KEYCLOAK_CLIENT_ID:-${cfg_client:-${old_client:-ibb-client}}}"
+  CLIENT_SECRET="${KEYCLOAK_CLIENT_SECRET:-${CLIENT_SECRET:-${cfg_client_secret:-$old_secret}}}"
   COCO_USERNAME="${COCO_USERNAME:-${cfg_coco_user:-${old_coco_user:-coco}}}"
   COCO_PASSWORD="${COCO_PASSWORD:-${cfg_coco_pass:-$old_coco_pass}}"
   ES_MODE="${ES_MODE:-${cfg_es_mode:-snapshot}}"
@@ -588,9 +591,9 @@ cmd_init() {
   valid_es_mode "$ES_MODE" || die "invalid ES_MODE: $ES_MODE"
   valid_image_mode "$IMAGE_MODE" || die "invalid IMAGE_MODE: $IMAGE_MODE"
   [[ -n "$SPECIES_CODE" && -n "$REALM" && -n "$CLIENT_ID" ]] \
-    || die "SPECIES_CODE, REALM and CLIENT_ID must not be empty"
+    || die "SPECIES_CODE, KEYCLOAK_REALM and KEYCLOAK_CLIENT_ID must not be empty"
   [[ -n "$CLIENT_SECRET" ]] \
-    || die "CLIENT_SECRET is required; copy it from the portal's realm/client"
+    || die "KEYCLOAK_CLIENT_SECRET is required; copy it from the portal's realm/client"
   [[ -n "$COCO_PASSWORD" ]] \
     || die "COCO_PASSWORD is required; copy it from the portal's realm/client"
 
@@ -606,9 +609,9 @@ cmd_init() {
     printf 'NEW_ES_PORT=%s\n' "$NEW_ES_PORT"
     printf 'NEW_PROJECT=%s\n' "$NEW_PROJECT"
     printf 'SPECIES_CODE=%s\n' "$SPECIES_CODE"
-    printf 'REALM=%s\n' "$REALM"
-    printf 'CLIENT_ID=%s\n' "$CLIENT_ID"
-    printf 'CLIENT_SECRET=%s\n' "$CLIENT_SECRET"
+    printf 'KEYCLOAK_REALM=%s\n' "$REALM"
+    printf 'KEYCLOAK_CLIENT_ID=%s\n' "$CLIENT_ID"
+    printf 'KEYCLOAK_CLIENT_SECRET=%s\n' "$CLIENT_SECRET"
     printf 'COCO_USERNAME=%s\n' "$COCO_USERNAME"
     printf 'COCO_PASSWORD=%s\n' "$COCO_PASSWORD"
     printf 'ES_MODE=%s\n' "$ES_MODE"
@@ -629,9 +632,9 @@ cmd_init() {
     "NEW_ES_PORT=$NEW_ES_PORT" \
     "NEW_PROJECT=$NEW_PROJECT" \
     "SPECIES_CODE=$SPECIES_CODE" \
-    "REALM=$REALM" \
-    "CLIENT_ID=$CLIENT_ID" \
-    "CLIENT_SECRET=$CLIENT_SECRET" \
+    "KEYCLOAK_REALM=$REALM" \
+    "KEYCLOAK_CLIENT_ID=$CLIENT_ID" \
+    "KEYCLOAK_CLIENT_SECRET=$CLIENT_SECRET" \
     "COCO_USERNAME=$COCO_USERNAME" \
     "COCO_PASSWORD=$COCO_PASSWORD" \
     "ES_MODE=$ES_MODE" \

@@ -121,9 +121,9 @@ NEW_HTTP_PORT=19092
 NEW_ES_PORT=19204
 NEW_PROJECT=tcastest
 SPECIES_CODE=Tcas
-REALM=ibb
-CLIENT_ID=ibb-client
-CLIENT_SECRET=old-client-secret
+KEYCLOAK_REALM=ibb
+KEYCLOAK_CLIENT_ID=ibb-client
+KEYCLOAK_CLIENT_SECRET=old-client-secret
 COCO_USERNAME=coco
 COCO_PASSWORD=old-coco-password
 ES_MODE=snapshot
@@ -289,7 +289,29 @@ contains "$init_content" "OLD_SPECIES_DIR=$old_abs"
 contains "$init_content" "NEW_WORKSPACE=$ws_abs"
 contains "$init_content" "KEYCLOAK_PUBLIC_URL=https://portal.init/keycloak"
 contains "$init_content" "NEW_PROJECT=tcas"
+contains "$init_content" "KEYCLOAK_REALM=ibb"
+contains "$init_content" "KEYCLOAK_CLIENT_ID=ibb-client"
+contains "$init_content" "KEYCLOAK_CLIENT_SECRET=old-client-secret"
 contains "$init_out" "Next:"
+
+pass "init upgrades legacy realm keys"
+legacy_cfg="$TMP/init-legacy.env"
+cat > "$legacy_cfg" <<EOF
+OLD_SPECIES_DIR=$TMP/old
+NEW_WORKSPACE=$TMP/init-legacy-workspace
+TCAS_URL=https://tcas.init
+PORTAL_URL=https://portal.init
+REALM=legacy
+CLIENT_ID=legacy-client
+CLIENT_SECRET=legacy-secret
+COCO_PASSWORD=legacy-coco
+EOF
+bash "$SCRIPT" --config "$legacy_cfg" init --yes --force >/dev/null 2>&1
+legacy_content=$(cat "$legacy_cfg")
+contains "$legacy_content" "KEYCLOAK_REALM=legacy"
+contains "$legacy_content" "KEYCLOAK_CLIENT_ID=legacy-client"
+contains "$legacy_content" "KEYCLOAK_CLIENT_SECRET=legacy-secret"
+contains "$legacy_content" "COCO_PASSWORD=legacy-coco"
 
 pass "init strips trailing slashes from URLs"
 trim_cfg="$TMP/init-trim.env"
@@ -341,6 +363,27 @@ contains "$out" "reused, not copied"
 contains "$out" "PUBLIC_DATA_DIR is external"
 contains "$out" "new project: tcastest"
 ! mock_has_mutations || fail "check executed a mutating command"
+
+pass "check accepts legacy realm keys"
+legacy_check_cfg="$TMP/migration-legacy.env"
+python3 - "$TMP/migration.env" "$legacy_check_cfg" <<'PY'
+import sys
+
+source, target = sys.argv[1], sys.argv[2]
+repl = {
+    "KEYCLOAK_REALM": "REALM",
+    "KEYCLOAK_CLIENT_ID": "CLIENT_ID",
+    "KEYCLOAK_CLIENT_SECRET": "CLIENT_SECRET",
+}
+with open(source, encoding="utf-8") as handle:
+    text = handle.read()
+for new, old in repl.items():
+    text = text.replace(new + "=", old + "=")
+with open(target, "w", encoding="utf-8") as handle:
+    handle.write(text)
+PY
+out=$(run_cfg "legacy check" "$legacy_check_cfg" check)
+contains "$out" "new project: tcastest"
 
 pass "dry-run prepare does not copy data"
 reset_mock_log

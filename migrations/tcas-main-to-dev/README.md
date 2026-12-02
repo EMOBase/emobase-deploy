@@ -76,9 +76,10 @@ default. All other values use defaults or the existing config; edit
 Continue with Step 3 to configure the realm and copy its values into
 `migration.env`.
 
-`SPECIES_CODE`, `REALM` and `CLIENT_ID` are taken from the old `.env` when
-present, otherwise `Tcas`, `ibb` and `ibb-client`. Step 3 replaces the realm
-values if the portal realm uses different ones.
+`SPECIES_CODE` is taken from the old `.env` (otherwise `Tcas`), and
+`KEYCLOAK_REALM`/`KEYCLOAK_CLIENT_ID` come from its Keycloak values (otherwise
+`ibb`/`ibb-client`). Step 3 replaces the realm values if the portal realm uses
+different ones.
 
 `migration.env` is ignored by git. The values are:
 
@@ -93,7 +94,7 @@ values if the portal realm uses different ones.
 | `NEW_HTTP_PORT` | `9092` | New species host port |
 | `NEW_ES_PORT` | `9204` | New infra Elasticsearch host port |
 | `NEW_PROJECT` | `tcas` | Compose project; must differ from the old one |
-| `SPECIES_CODE`, `REALM`, `CLIENT_ID`, `CLIENT_SECRET` | from old `.env` | Species code and the portal realm/client credentials |
+| `SPECIES_CODE`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | from old `.env` | Species code and the portal realm/client credentials |
 | `COCO_USERNAME`, `COCO_PASSWORD` | old `.env` / `coco` | Seed user created on the portal |
 | `ES_MODE` | `snapshot` | How indices move; see `migration.env.example` |
 | `IMAGE_MODE` | `auto` | How images are shared or copied; see `migration.env.example` |
@@ -123,13 +124,13 @@ local species checkout:
 
 ```bash
 emobase keycloak config-species Tcas \
-  --realm <REALM> \
-  --client-id <CLIENT_ID> \
+  --realm <KEYCLOAK_REALM> \
+  --client-id <KEYCLOAK_CLIENT_ID> \
   --origin <TCAS_URL>
 ```
 
-`REALM`, `CLIENT_ID` and `TCAS_URL` are in `migration.env` from Step 2. Omit
-`--realm` and `--client-id` when they are `emobase-tcas` and
+`KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID` and `TCAS_URL` are in `migration.env`
+from Step 2. Omit `--realm` and `--client-id` when they are `emobase-tcas` and
 `emobase-tcas-client`. If `migration.env` shows `ibb`/`ibb-client` only because
 the old `.env` had no Keycloak values, omit both flags so the species defaults
 are used. Use the URL the Tcas site actually serves, for example
@@ -153,17 +154,18 @@ the missing pieces:
   - **Yes**: reset it and print the actual `COCO_PASSWORD`.
   - **No**: keep it and print `COCO_PASSWORD=********`.
 
-It then prints the `KEYCLOAK_*` / `COCO_*` block. Copy these values into
-`migration.env` before `check`:
+It then prints the `KEYCLOAK_*` / `COCO_*` block. `migration.env` uses the same
+keys, so replace the matching lines in `migration.env` with the printed values
+before `check`:
 
-| Output | `migration.env` |
-| --- | --- |
-| `KEYCLOAK_PUBLIC_URL` | `KEYCLOAK_PUBLIC_URL` |
-| `KEYCLOAK_REALM` | `REALM` |
-| `KEYCLOAK_CLIENT_ID` | `CLIENT_ID` |
-| `KEYCLOAK_CLIENT_SECRET` | `CLIENT_SECRET` |
-| `COCO_USERNAME` | `COCO_USERNAME` |
-| `COCO_PASSWORD` | `COCO_PASSWORD` |
+```dotenv
+KEYCLOAK_PUBLIC_URL=...
+KEYCLOAK_REALM=...
+KEYCLOAK_CLIENT_ID=...
+KEYCLOAK_CLIENT_SECRET=...
+COCO_USERNAME=...
+COCO_PASSWORD=...
+```
 
 If you declined the password reset, `COCO_PASSWORD=********`; keep the value
 already in `migration.env`. The client allows `https://<TCAS_URL>/*` as a
@@ -188,8 +190,8 @@ copied, keep the old Keycloak running until the switch; otherwise it can stay
 stopped. If the old Keycloak is a separate database, its users are not copied;
 create or link them in the portal realm.
 
-Step 2 filled `CLIENT_SECRET` and `COCO_PASSWORD` from the old `.env`; replace
-them here when this step created, rotated or reset them.
+Step 2 filled `KEYCLOAK_CLIENT_SECRET` and `COCO_PASSWORD` from the old `.env`;
+replace them here when this step created, rotated or reset them.
 
 ## 4. Preflight check
 
@@ -430,7 +432,7 @@ Then delete this migration folder.
   ```
 - **Final URL login fails**: the public site still serves the old stack until
   `finish` runs, the portal client does not allow this species origin, or
-  `REALM`/`CLIENT_ID` do not match the portal realm.
+  `KEYCLOAK_REALM`/`KEYCLOAK_CLIENT_ID` do not match the portal realm.
 - **400 Bad Request, "Size of a request header field exceeds server limit"**:
   the browser is sending too many or too large cookies, often because old
   and new site cookies share the same host. Raise the proxy's header limit
