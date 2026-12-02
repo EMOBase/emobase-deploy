@@ -32,15 +32,6 @@ Stop before changing anything if any of these is false.
 - The portal's default version has the Tcas assembly. Without it, the new site
   has no genomics, JBrowse2 or BLAST data.
 
-- The realm and client already exist in the portal Keycloak. Create them on the
-  portal host, or in the admin UI, **before `./migrate.sh init`**, because
-  `init` needs `CLIENT_SECRET` and `COCO_PASSWORD`. Their credentials
-  (`REALM`, `CLIENT_ID`, `CLIENT_SECRET`, `COCO_*`) go into `migration.env`.
-
-- The portal Keycloak client allows this species origin
-  (`https://<TCAS_URL>/*`) and web origin. Add it on the portal before login
-  testing.
-
 - The old Keycloak is not used by the migration. It can stay stopped.
 
 - There is enough local disk for the two checkouts (`emobase-deploy` on `dev`
@@ -58,6 +49,21 @@ Stop before changing anything if any of these is false.
 
 - The old `mysql` and `es` services are running, and the old Directus volume
   exists.
+
+## 2. Create or verify the realm and client
+
+The realm and client may be created now or have been created earlier. This step
+only ensures they exist and collects the credentials for `migration.env`.
+
+Create them on the portal host:
+
+```bash
+emobase keycloak realm create --species Tcas
+```
+
+It prints `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` and
+`COCO_PASSWORD`; save them for the next step. The client must allow
+`https://<TCAS_URL>/*` as a redirect URI and web origin.
 
 If the realm already exists:
 
@@ -81,7 +87,7 @@ If the realm already exists:
 old `.env` as defaults. If the portal realm uses different values, edit
 `migration.env` after `init` and before `check`/`prepare`.
 
-## 2. Get the new checkout and configure
+## 3. Get the new checkout and configure
 
 Clone the target `dev` checkout:
 
@@ -107,7 +113,10 @@ default. All other values use defaults or the existing config; edit
 `migration.env` to change them, or rerun `./migrate.sh init --force`.
 
 `SPECIES_CODE`, `REALM` and `CLIENT_ID` are taken from the old `.env` when
-present, otherwise `Tcas`, `ibb` and `ibb-client`.
+present, otherwise `Tcas`, `ibb` and `ibb-client`. If step 2 created or
+identified a different realm/client, set `REALM`, `CLIENT_ID`,
+`CLIENT_SECRET`, `COCO_USERNAME` and `COCO_PASSWORD` in `migration.env` after
+`init`.
 
 `migration.env` is ignored by git. The values are:
 
@@ -144,7 +153,7 @@ export must be mounted read-write for the new stack.
 `IMAGE_MODE=copy` is the fallback when the image source is read-only; it
 materializes the images into the new `./images`.
 
-## 3. Preflight check
+## 4. Preflight check
 
 ```bash
 ./migrate.sh check
@@ -178,7 +187,7 @@ Do not run `prepare` if `check` fails. Fix the config and rerun.
 prints the Compose, `rsync`, `curl` and SQL operations instead of executing
 them. It never stops a container or writes to the old checkout.
 
-## 4. Prepare the new stack
+## 5. Prepare the new stack
 
 ```bash
 ./migrate.sh prepare
@@ -202,7 +211,7 @@ After `prepare`:
 - The old site is still serving on 443.
 - Nothing new is running; no data has been copied.
 
-## 5. Install the CLI and check the new configuration
+## 6. Install the CLI and check the new configuration
 
 `emobase` is the cross-repository control point for EMOBase. It checks the
 configuration shared between `infra/` and `Tcas/`, and later records what
@@ -230,7 +239,7 @@ adoption step. Fix any other finding before `transfer`.
 Then run `transfer` in the announced window; it starts the new infra and copies
 the data.
 
-## 6. Copy all data
+## 7. Copy all data
 
 ```bash
 ./migrate.sh transfer
@@ -252,7 +261,7 @@ It:
 
 The old application is not stopped.
 
-## 7. Verify the new stack on 9092
+## 8. Verify the new stack on 9092
 
 The old stack is still running.
 
@@ -274,7 +283,7 @@ curl -H "Host: <tcas host>" http://127.0.0.1:9092/ibb/directus/server/health
 Inspect the new Directus database and uploads for the expected content.
 Do not stop the old stack yet.
 
-## 8. Switch ports and stop the old stack
+## 9. Switch ports and stop the old stack
 
 ```bash
 ./migrate.sh finish
@@ -301,7 +310,7 @@ This stops the new stack, moves it back to 9092, and starts the old stack.
 The old volumes are the rollback window; do not run `cleanup` until the
 retention period ends.
 
-## 9. Adopt the workspace in `emobase-cli`
+## 10. Adopt the workspace in `emobase-cli`
 
 Run this only after the final verification passes. Do not run it after a
 rollback; it applies to the new `tcas` stack.
@@ -333,7 +342,7 @@ rerun `emobase doctor --live` to confirm no state warning remains. After this,
 the workspace can be managed with `emobase status`, `emobase up`, `emobase down`
 and `emobase update`.
 
-## 10. Retention and cleanup
+## 11. Retention and cleanup
 
 Keep the old stack stopped, its volumes and `<BACKUP_DIR>` until the agreed
 retention period. This is the rollback window.
