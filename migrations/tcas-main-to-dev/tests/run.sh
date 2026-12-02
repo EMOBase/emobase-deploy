@@ -507,6 +507,8 @@ reset_mock_log
 out=$(run verify verify)
 contains "$out" "New stack:"
 contains "$out" "127.0.0.1:19092"
+contains "$out" "Directus users:"
+contains "$out" "new /"
 not_contains "$out" "Keycloak realm ibb is not reachable"
 ! mock_has_mutations || fail "verify executed a mutating command"
 

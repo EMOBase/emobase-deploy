@@ -1254,6 +1254,7 @@ cmd_verify() {
     || warn "Keycloak realm $REALM is not reachable at $KEYCLOAK_PUBLIC_URL"
 
   local users files uploads indices
+  local old_users old_files old_uploads old_indices old_prefix
   users=$(infra_compose exec -T mysql sh -c \
     "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" $NEW_DIRECTUS_DB -N -e 'SELECT COUNT(*) FROM directus_users;'" \
     2>/dev/null || true)
@@ -1265,16 +1266,56 @@ cmd_verify() {
   indices=$(curl -fsS "$NEW_ES_URL/_cat/indices?h=index" 2>/dev/null \
     | grep -c -- "^$NEW_ES_PREFIX" || true)
 
+  old_users=$(old_compose exec -T mysql sh -c \
+    "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" $OLD_DIRECTUS_DB -N -e 'SELECT COUNT(*) FROM directus_users;'" \
+    2>/dev/null || true)
+  old_files=$(old_compose exec -T mysql sh -c \
+    "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" $OLD_DIRECTUS_DB -N -e 'SELECT COUNT(*) FROM directus_files;'" \
+    2>/dev/null || true)
+  old_uploads=$(old_compose exec -T directus sh -c \
+    'find /directus/uploads -type f 2>/dev/null | wc -l' 2>/dev/null || true)
+  old_prefix=$(env_get "$OLD_ENV" EMOBASE_ES_INDEX_PREFIX || true)
+  if [[ -n "$old_prefix" ]]; then
+    old_indices=$(curl -fsS "$OLD_ES_URL/_cat/indices?h=index" 2>/dev/null \
+      | grep -c -- "^$old_prefix" || true)
+  else
+    old_indices=$(curl -fsS "$OLD_ES_URL/_cat/indices?h=index" 2>/dev/null \
+      | grep -Ec '^(imageservice|phenotypeservice|ontologyservice|goannotationservice|publicationservice)' || true)
+  fi
+
+  users=$(printf '%s' "${users:-}" | tr -d '[:space:]')
+  files=$(printf '%s' "${files:-}" | tr -d '[:space:]')
+  uploads=$(printf '%s' "${uploads:-}" | tr -d '[:space:]')
+  old_users=$(printf '%s' "${old_users:-}" | tr -d '[:space:]')
+  old_files=$(printf '%s' "${old_files:-}" | tr -d '[:space:]')
+  old_uploads=$(printf '%s' "${old_uploads:-}" | tr -d '[:space:]')
+
+  local counts_differ=0
+  if [[ -n "$users" && -n "$old_users" && "$users" != "$old_users" ]]; then counts_differ=1; fi
+  if [[ -n "$files" && -n "$old_files" && "$files" != "$old_files" ]]; then counts_differ=1; fi
+  if [[ -n "$uploads" && -n "$old_uploads" && "$uploads" != "$old_uploads" ]]; then counts_differ=1; fi
+  if [[ -n "$indices" && -n "$old_indices" && "$indices" != "$old_indices" ]]; then counts_differ=1; fi
+
+  if [[ -z "$old_users" || -z "$old_files" || -z "$old_uploads" ]]; then
+    warn "could not read all old Directus counts; compare manually"
+  fi
+  if [[ -z "$old_indices" ]]; then
+    warn "could not read old Elasticsearch indices; compare manually"
+  fi
+  if (( counts_differ )); then
+    warn "counts differ. The old site may have received new data during the copy, or the copy may be incomplete. Check before running finish."
+  fi
+
   cat <<EOF
 
 New stack:      $base (Host: $TCAS_HOST)
 Directus:       $base/ibb/directus/server/health
 Keycloak:       $KEYCLOAK_PUBLIC_URL/admin/
 
-Directus users: ${users:-?}
-Directus files: ${files:-?}
-Uploads:        ${uploads:-?}
-ES indices:     ${indices:-0} with prefix $NEW_ES_PREFIX
+Directus users: ${users:-?} new / ${old_users:-?} old
+Directus files: ${files:-?} new / ${old_files:-?} old
+Uploads:        ${uploads:-?} new / ${old_uploads:-?} old
+ES indices:     ${indices:-0} new / ${old_indices:-0} old (new prefix $NEW_ES_PREFIX)
 
 The old stack is still running. If verification fails, do not run finish.
 If everything passes:

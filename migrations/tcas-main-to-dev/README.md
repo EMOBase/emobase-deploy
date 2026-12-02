@@ -266,16 +266,12 @@ The old stack is still running.
 
 It checks `127.0.0.1:9092` with `Host: <tcas host>`, the Directus health
 endpoint, the Keycloak realm, the Directus database, uploads and the new
-Elasticsearch indices.
+Elasticsearch indices. It also compares the Directus user/file counts, uploads
+and Elasticsearch indices with the old stack.
 
-For a manual check:
+If the counts differ, investigate before `finish`: the old site may have
+received new data during the copy, or the copy may be incomplete.
 
-```bash
-curl -H "Host: <tcas host>" http://127.0.0.1:9092/
-curl -H "Host: <tcas host>" http://127.0.0.1:9092/ibb/directus/server/health
-```
-
-Inspect the new Directus database and uploads for the expected content.
 Do not stop the old stack yet.
 
 ## 9. Switch ports and stop the old stack
