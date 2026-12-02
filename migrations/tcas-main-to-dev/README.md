@@ -251,7 +251,9 @@ It:
    Elasticsearch. Keycloak is in the portal and is not started here.
 3. Dumps the final Directus database.
 4. Mirrors local files and the Directus uploads volume.
-5. Takes/restores the Elasticsearch snapshot.
+5. Takes the Elasticsearch snapshot and restores the indices under the `tcas`
+   prefix. Old ontology aliases are recreated with the new prefix, and the old
+   goannotation indices are renamed to the new service naming.
 6. Runs `setup-directus` and starts the new stack on `9092`.
 
 The old application is not stopped.

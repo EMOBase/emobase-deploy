@@ -325,6 +325,7 @@ PY
   NEW_ES_PREFIX="${NEW_ES_PREFIX:-$NEW_PROJECT}"
   OLD_ES_PORT="${OLD_ES_PORT:-9202}"
   OLD_ES_URL="http://127.0.0.1:$OLD_ES_PORT"
+  OLD_ES_PREFIX=$(env_get "$OLD_ENV" EMOBASE_ES_INDEX_PREFIX || true)
   NEW_ES_URL="http://127.0.0.1:$NEW_ES_PORT"
 
   NEW_INFRA_MYSQL_PASSWORD=""
@@ -1095,14 +1096,71 @@ restore_es_snapshot() {
   run curl -fsS -X PUT "$NEW_ES_URL/_snapshot/ibb" \
     -H 'Content-Type: application/json' \
     -d '{"type":"fs","settings":{"location":"/es-bk","compress":true}}'
+
+  local old_prefix_pattern="" main_patterns goann_patterns main_rename goann_rename body
+  if [[ -n "$OLD_ES_PREFIX" ]]; then
+    old_prefix_pattern="${OLD_ES_PREFIX}-"
+    main_rename="^${OLD_ES_PREFIX}-(.+)$"
+    goann_rename="^${OLD_ES_PREFIX}-goannotationservice-(annotations-)?(.+)$"
+  else
+    main_rename="(.+)"
+    goann_rename="^goannotationservice-(annotations-)?(.+)$"
+  fi
+  main_patterns="${old_prefix_pattern}imageservice-*,${old_prefix_pattern}phenotypeservice-*,${old_prefix_pattern}ontologyservice-*,${old_prefix_pattern}publicationservice-*"
+  goann_patterns="${old_prefix_pattern}goannotationservice-*"
+
   log "restoring $ES_SNAPSHOT as ${NEW_ES_PREFIX}-*"
-  local body
-  body=$(printf '%s' \
-    '{"indices":"imageservice-*,phenotypeservice-*,ontologyservice-*,goannotationservice-*,publicationservice-*","ignore_unavailable":true,"include_global_state":false,"include_aliases":false,"rename_pattern":"(.+)","rename_replacement":"'"$NEW_ES_PREFIX"'-$1"}')
+  body=$(printf '{"indices":"%s","ignore_unavailable":true,"include_global_state":false,"include_aliases":false,"rename_pattern":"%s","rename_replacement":"%s-$1"}' \
+    "$main_patterns" "$main_rename" "$NEW_ES_PREFIX")
   run curl -fsS -X POST \
     "$NEW_ES_URL/_snapshot/ibb/$ES_SNAPSHOT/_restore?wait_for_completion=true" \
     -H 'Content-Type: application/json' -d "$body"
+
+  log "restoring goannotation indices as ${NEW_ES_PREFIX}-goannotationservice-*"
+  body=$(printf '{"indices":"%s","ignore_unavailable":true,"include_global_state":false,"include_aliases":false,"rename_pattern":"%s","rename_replacement":"%s-goannotationservice-$2"}' \
+    "$goann_patterns" "$goann_rename" "$NEW_ES_PREFIX")
+  run curl -fsS -X POST \
+    "$NEW_ES_URL/_snapshot/ibb/$ES_SNAPSHOT/_restore?wait_for_completion=true" \
+    -H 'Content-Type: application/json' -d "$body"
+
+  restore_es_aliases
   run curl -fsS "$NEW_ES_URL/_cat/indices?h=index,docs.count,store.size&s=index"
+}
+
+restore_es_aliases() {
+  local aliases alias index base new_index new_alias
+  aliases=$(curl -fsS "$OLD_ES_URL/_cat/aliases?h=alias,index" 2>/dev/null || true)
+  [[ -n "$aliases" ]] || return 0
+
+  log "restoring Elasticsearch aliases"
+  while read -r alias index; do
+    [[ -n "$alias" && -n "$index" ]] || continue
+    base=$index
+    if [[ -n "$OLD_ES_PREFIX" && "$base" == "$OLD_ES_PREFIX"-* ]]; then
+      base=${base#"$OLD_ES_PREFIX"-}
+    fi
+    case "$base" in
+      imageservice-*|phenotypeservice-*|ontologyservice-*|goannotationservice-*|publicationservice-*) ;;
+      *) continue ;;
+    esac
+    case "$base" in
+      goannotationservice-annotations-*)
+        new_index="${NEW_ES_PREFIX}-goannotationservice-${base#goannotationservice-annotations-}"
+        ;;
+      *)
+        new_index="${NEW_ES_PREFIX}-${base}"
+        ;;
+    esac
+    if [[ -n "$OLD_ES_PREFIX" && "$alias" == "$OLD_ES_PREFIX"-* ]]; then
+      new_alias="${NEW_ES_PREFIX}-${alias#"$OLD_ES_PREFIX"-}"
+    else
+      new_alias="${NEW_ES_PREFIX}-${alias}"
+    fi
+    run curl -fsS -X POST "$NEW_ES_URL/_aliases" \
+      -H 'Content-Type: application/json' \
+      -d "{\"actions\":[{\"add\":{\"index\":\"$new_index\",\"alias\":\"$new_alias\"}}]}" >/dev/null \
+      || warn "could not restore Elasticsearch alias $new_alias -> $new_index"
+  done <<< "$aliases"
 }
 
 mirror_volume() {
@@ -1255,7 +1313,7 @@ cmd_verify() {
 
   local users files uploads indices
   local old_users old_files old_uploads
-  local old_names new_names old_total restored extra old_prefix
+  local old_names new_names expected_names old_total restored extra old_prefix
   users=$(infra_compose exec -T mysql sh -c \
     "exec mysql -uroot -p\"\$MYSQL_ROOT_PASSWORD\" $NEW_DIRECTUS_DB -N -e 'SELECT COUNT(*) FROM directus_users;'" \
     2>/dev/null || true)
@@ -1286,9 +1344,21 @@ cmd_verify() {
   fi
   new_names=$(curl -fsS "$NEW_ES_URL/_cat/indices?h=index" 2>/dev/null \
     | sed -n "s/^${NEW_ES_PREFIX}-//p" || true)
+  expected_names=""
+  while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    case "$name" in
+      goannotationservice-annotations-*)
+        expected_names+="goannotationservice-${name#goannotationservice-annotations-}"$'\n'
+        ;;
+      *)
+        expected_names+="$name"$'\n'
+        ;;
+    esac
+  done <<< "$old_names"
   old_total=$(printf '%s\n' "$old_names" | sed '/^$/d' | wc -l | tr -d '[:space:]')
   restored=$(comm -12 \
-    <(printf '%s\n' "$old_names" | sed '/^$/d' | sort -u) \
+    <(printf '%s' "$expected_names" | sed '/^$/d' | sort -u) \
     <(printf '%s\n' "$new_names" | sed '/^$/d' | sort -u) \
     | wc -l | tr -d '[:space:]')
   extra=""
