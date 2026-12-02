@@ -32,7 +32,15 @@ Stop before changing anything if any of these is false.
 - The portal's default version has the Tcas assembly. Without it, the new site
   has no genomics, JBrowse2 or BLAST data.
 
-- The old Keycloak is not used by the migration. It can stay stopped.
+- The migration does not read, copy or restart the old Tcas Keycloak. It uses
+  the portal Keycloak realm/client from step 2. The old Keycloak can stay
+  stopped for the migration. If the old stack still serves logins while data
+  is copied, leave it running until the switch; stopping it is not required.
+
+- The portal realm has the users who should sign in after the migration. If
+  the old Keycloak was a separate database, its users are not copied
+  automatically; create or link them in the portal realm before the login
+  check.
 
 - There is enough local disk for the two checkouts (`emobase-deploy` on `dev`
   and `emobase-infra`) and the local copies (`data/private`, `oba/`, the
