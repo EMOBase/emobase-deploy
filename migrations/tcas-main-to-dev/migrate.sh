@@ -27,7 +27,7 @@ Usage: ./migrate.sh [options] <command>
 Commands:
   init            ask for paths and URLs and write migration.env
   check           validate config, paths, commands and portal release
-  prepare         clone and write config (no data copy, no containers)
+  prepare         write config and clone emobase-infra (no data copy, no containers)
   transfer        copy all data while the old site stays live
   verify          check the new stack on NEW_HTTP_PORT and the portal Keycloak
   finish          move the new stack to the old HTTP port, stop the old stack
@@ -304,7 +304,6 @@ load_context() {
     auto|copy|mount) ;;
     *) die "IMAGE_MODE must be auto, copy or mount" ;;
   esac
-  DEPLOY_REPO="${DEPLOY_REPO:-https://github.com/EMOBase/emobase-deploy.git}"
   INFRA_REPO="${INFRA_REPO:-https://github.com/EMOBase/emobase-infra.git}"
   EMOBASE_WEB_IMAGE="${EMOBASE_WEB_IMAGE:-ghcr.io/emobase/emobase-web:dev}"
   OBA_IMAGE="${OBA_IMAGE:-jboss/base-jdk:7}"
@@ -828,7 +827,7 @@ clone_repos() {
   elif [[ -e "$NEW_SPECIES_DIR" ]]; then
     die "$NEW_SPECIES_DIR exists but is not a git checkout"
   else
-    run git clone --branch dev "$DEPLOY_REPO" "$NEW_SPECIES_DIR"
+    die "species checkout not found: $NEW_SPECIES_DIR; clone it and run ./migrate.sh init from it (Step 2)"
   fi
 
   if [[ -d "$INFRA_DIR/.git" ]]; then

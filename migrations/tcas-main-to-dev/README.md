@@ -192,8 +192,7 @@ them. It never stops a container or writes to the old checkout.
 This phase neither copies data nor starts a container. It only prepares the
 checkouts and configuration:
 
-1. Uses the `emobase-deploy` checkout from Step 2 and clones `emobase-infra`
-   if it is not already there.
+1. Clones `emobase-infra` if it is not already there.
 2. Writes `infra/.env` with the old MySQL root password, the network and the ES
    port. It does not run the infra `init.sh` and does not start the stack; an
    existing `infra/.env` keeps its password.

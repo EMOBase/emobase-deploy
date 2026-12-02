@@ -129,7 +129,6 @@ COCO_PASSWORD=old-coco-password
 ES_MODE=snapshot
 IMAGE_MODE=copy
 IMAGE_MOUNT_SOURCE=
-DEPLOY_REPO=https://example.invalid/emobase-deploy.git
 INFRA_REPO=https://example.invalid/emobase-infra.git
 EMOBASE_WEB_IMAGE=ghcr.io/emobase/emobase-web:test
 OBA_IMAGE=jboss/base-jdk:7
