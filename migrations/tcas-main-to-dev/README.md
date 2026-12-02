@@ -66,6 +66,16 @@ Species origin [https://tcas.<portal host>]:
 Coco username [coco]:
 ```
 
+If the existing realm or client names differ from these defaults, pass the
+`KEYCLOAK_REALM` and `KEYCLOAK_CLIENT_ID` values from the old `.env`:
+
+```bash
+emobase keycloak config-species Tcas \
+  --realm <OLD_REALM> \
+  --client-id <OLD_CLIENT_ID> \
+  --origin <TCAS_URL>
+```
+
 Then it checks what exists and makes the missing pieces:
 
 - Realm missing: create it.
