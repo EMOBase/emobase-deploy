@@ -271,8 +271,8 @@ endpoint, the Keycloak realm, the Directus database, uploads and the new
 Elasticsearch indices. It also compares the Directus user/file counts and
 uploads with the old stack.
 
-For Elasticsearch it shows how many old indices were restored and how many
-extra indices the new services created. Only missing old indices are a warning.
+If the new services created extra Elasticsearch indices, it reports them next
+to the restored count. Only missing old indices are a warning.
 
 If the Directus or upload counts differ, investigate before `finish`: the old
 site may have received new data during the copy, or the copy may be incomplete.

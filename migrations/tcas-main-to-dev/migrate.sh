@@ -1370,6 +1370,10 @@ cmd_verify() {
   if [[ -n "$indices" && -n "$restored" ]]; then
     extra=$((indices - restored))
   fi
+  local es_note=""
+  if [[ -n "$extra" && "$extra" != "0" ]]; then
+    es_note=" (${restored:-?} restored, $extra created by services)"
+  fi
 
   users=$(printf '%s' "${users:-}" | tr -d '[:space:]')
   files=$(printf '%s' "${files:-}" | tr -d '[:space:]')
@@ -1406,7 +1410,7 @@ Keycloak:       $KEYCLOAK_PUBLIC_URL/admin/
 Directus users: ${users:-?} new / ${old_users:-?} old
 Directus files: ${files:-?} new / ${old_files:-?} old
 Uploads:        ${uploads:-?} new / ${old_uploads:-?} old
-ES indices:     ${indices:-0} new / ${old_total:-?} old (${restored:-?} restored${extra:+, $extra created by services})
+ES indices:     ${indices:-0} new / ${old_total:-?} old${es_note}
 
 The old stack is still running. If verification fails, do not run finish.
 If everything passes:
