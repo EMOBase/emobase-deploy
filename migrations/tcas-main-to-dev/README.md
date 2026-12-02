@@ -32,12 +32,12 @@ Stop before changing anything if any of these is false.
 - The portal's default version has the Tcas assembly. Without it, the new site
   has no genomics, JBrowse2 or BLAST data.
 
-- At least 3 GiB of RAM is available for the new setup (`emobase-infra` plus
-  the Tcas stack). Check the `available` column of `free -h` before starting.
-
 - There is enough local disk for the two checkouts (`emobase-deploy` on `dev`
   and `emobase-infra`) and the local copies (`data/private`, `oba/`, the
   Directus uploads volume, MySQL dumps and the Elasticsearch snapshot).
+
+- At least 3 GiB of RAM is available for the new setup (`emobase-infra` plus
+  the Tcas stack). Check the `available` column of `free -h` before starting.
 
 - The old data paths in `.env` exist and are readable.
 
