@@ -63,15 +63,23 @@ It prints `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` and
 `COCO_PASSWORD`; save them for the next step. The client must allow
 `https://<TCAS_URL>/*` as a redirect URI and web origin.
 
-If the realm already exists, run on the portal host:
+If the realm already exists, run on the portal host with the realm and client
+from `migration.env` (or the old `.env`):
 
 ```bash
-emobase keycloak realm credentials --species Tcas --reset-coco-password
+emobase keycloak realm credentials \
+  --realm <REALM> \
+  --client-id <CLIENT_ID> \
+  --origin <TCAS_URL> \
+  --reset-coco-password
 ```
 
 It reads the existing client secret, adds the species origin, resets the `coco`
 seed password and prints the same `KEYCLOAK_*` / `COCO_*` block as
 `realm create`. Use that block in `migration.env`.
+
+Pass `--origin <TCAS_URL>` explicitly: the portal host may not have the species
+checkout, so the default origin would be `https://tcas.<portal host>`.
 
 `--reset-coco-password` changes the seed login. Do not run it on a realm shared
 with a running old stack. Use `--coco-password '<value>'` instead if you need a
