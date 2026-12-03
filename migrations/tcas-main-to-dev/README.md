@@ -105,17 +105,6 @@ The old Compose project name, HTTP port and data paths are read from
 `OLD_SPECIES_DIR/.env`; they are not set in `migration.env`. The new stack
 reuses the old absolute `IMAGE_DIR` for the direct-NFS layout.
 
-### Image paths
-
-`IMAGE_MODE=auto` is the default. For the production direct-NFS layout it
-reuses the old absolute `IMAGE_DIR` unchanged, so no image files are copied.
-
-`imageservice` requires `/images/community-data` to be writable, so the NFS
-export must be mounted read-write for the new stack.
-
-`IMAGE_MODE=copy` is the fallback when the image source is read-only; it
-materializes the images into the new `./images`.
-
 ## 3. Configure the realm and client
 
 Run on the portal host:
