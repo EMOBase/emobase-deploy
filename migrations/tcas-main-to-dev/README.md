@@ -194,9 +194,10 @@ This phase neither copies data nor starts a container. It only prepares the
 checkouts and configuration:
 
 1. Clones `emobase-infra`.
-2. Writes `infra/.env` with the old MySQL root password, the network and the ES
-   port. It does not run the infra `init.sh` and does not start the stack; an
-   existing `infra/.env` keeps its password.
+2. Writes `infra/.env` with the old MySQL root password, the network, the ES
+   port and the old 512 MB Elasticsearch memory profile (128 MB heap). It does
+   not run the infra `init.sh` and does not start the stack; an existing
+   `infra/.env` keeps its password.
 3. Gives the old `es_bk` directory to UID `1000` (the Elasticsearch container)
    when `ES_MODE=snapshot`, so it can write the snapshot during `transfer`.
 4. Writes the new species `.env` with the final `TCAS_URL`, the portal

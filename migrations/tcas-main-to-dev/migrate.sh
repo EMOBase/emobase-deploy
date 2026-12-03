@@ -855,6 +855,8 @@ write_infra_env() {
     log "using existing infra .env: $env_file"
     set_env "$env_file" ELASTICSEARCH_HOST_PORT "$NEW_ES_PORT"
     set_env "$env_file" EMOBASE_INFRA_NETWORK "emobase-infra"
+    set_env "$env_file" ELASTICSEARCH_JAVA_OPTS '"-Xms128m -Xmx128m"'
+    set_env "$env_file" ELASTICSEARCH_MEM_LIMIT "512m"
   else
     umask 077
     cat > "$env_file" <<EOF
@@ -865,8 +867,8 @@ EMOBASE_INFRA_NETWORK=emobase-infra
 ELASTICSEARCH_HOST_PORT=$NEW_ES_PORT
 
 MYSQL_ROOT_PASSWORD=$OLD_MYSQL_PASSWORD
-ELASTICSEARCH_JAVA_OPTS="-Xms512m -Xmx512m"
-ELASTICSEARCH_MEM_LIMIT=1g
+ELASTICSEARCH_JAVA_OPTS="-Xms128m -Xmx128m"
+ELASTICSEARCH_MEM_LIMIT=512m
 EOF
     chmod 600 "$env_file"
     log "wrote $env_file"

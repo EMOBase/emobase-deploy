@@ -576,6 +576,9 @@ not_contains "$(cat "$envfile")" "INTERNAL_KEYCLOAK_ISSUER="
 contains "$(cat "$envfile")" "INTERNAL_DIRECTUS_URL=http://directus:8055"
 contains "$(cat "$envfile")" "OBA_IMAGE=jboss/base-jdk:7"
 contains "$(cat "$envfile")" "COMPOSE_FILE=compose.yml:compose.tcas.yml"
+infraenv="$TMP/new/infra/.env"
+contains "$(cat "$infraenv")" 'ELASTICSEARCH_JAVA_OPTS="-Xms128m -Xmx128m"'
+contains "$(cat "$infraenv")" "ELASTICSEARCH_MEM_LIMIT=512m"
 [[ ! -e "$TMP/new/Tcas/data" ]] || fail "prepare copied data"
 ! mock_has_mutations || fail "prepare started a container"
 grep -Fq "chown -R 1000:0 /es-bk" "$MOCK_LOG" \
