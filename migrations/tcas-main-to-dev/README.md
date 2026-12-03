@@ -272,26 +272,6 @@ endpoint, the Keycloak realm, the Directus database, uploads and the new
 Elasticsearch indices. It also compares the Directus user/file counts, every
 content collection, uploads and Elasticsearch indices with the old stack.
 
-If the new services created extra Elasticsearch indices, it reports them next
-to the restored count. Only missing old indices are a warning.
-
-It ends with either:
-
-```text
-✅ Verification passed
-
-Next:
-  ./migrate.sh finish
-```
-
-or:
-
-```text
-❌ Verification failed
-
-Do not run finish. Fix the issues above, then verify again.
-```
-
 Do not stop the old stack yet.
 
 ## 9. Switch ports and stop the old stack
