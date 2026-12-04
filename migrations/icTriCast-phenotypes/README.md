@@ -29,19 +29,18 @@ directly.
 
 ## Usage
 
-These commands assume the infra checkout is a sibling of the Tcas checkout
-(`Tcas/` and `infra/` in the same parent).
-
 Dry-run (default — no `--apply`):
 
 ```bash
+# Run from the directory containing both Tcas/ and infra/
 cd Tcas/migrations/icTriCast-phenotypes
+
 ./sync-phenotypes-to-gene-ids.py \
   --infra-dir ../../../infra \
   --mapping iB_TC_icTriCast1.1.txt.gz
 ```
 
-Apply:
+Apply (still in `Tcas/migrations/icTriCast-phenotypes`):
 
 ```bash
 ./sync-phenotypes-to-gene-ids.py \
