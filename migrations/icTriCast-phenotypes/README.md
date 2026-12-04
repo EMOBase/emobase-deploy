@@ -29,7 +29,7 @@ directly.
 
 ## Usage
 
-Dry-run (default — no `--apply`):
+Preview (does not write anything):
 
 ```bash
 # Run from the directory containing both Tcas/ and infra/
@@ -40,9 +40,12 @@ cd Tcas/migrations/icTriCast-phenotypes
   --mapping iB_TC_icTriCast1.1.txt.gz
 ```
 
-Apply (still in `Tcas/migrations/icTriCast-phenotypes`):
+Apply (writes the new phenotype documents):
 
 ```bash
+# Run from the directory containing both Tcas/ and infra/
+cd Tcas/migrations/icTriCast-phenotypes
+
 ./sync-phenotypes-to-gene-ids.py \
   --infra-dir ../../../infra \
   --mapping iB_TC_icTriCast1.1.txt.gz \
