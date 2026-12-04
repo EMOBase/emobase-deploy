@@ -29,7 +29,7 @@ directly.
 
 ## Usage
 
-Preview (does not write anything):
+Dry-run (does not write anything):
 
 ```bash
 # Run from the directory containing both Tcas/ and infra/
