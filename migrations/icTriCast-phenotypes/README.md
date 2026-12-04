@@ -29,8 +29,6 @@ directly.
 
 ## Usage
 
-Dry-run (does not write anything):
-
 ```bash
 # Run from the directory containing both Tcas/ and infra/
 cd Tcas/migrations/icTriCast-phenotypes
@@ -40,24 +38,25 @@ cd Tcas/migrations/icTriCast-phenotypes
   --mapping iB_TC_icTriCast1.1.txt.gz
 ```
 
-Apply (writes the new phenotype documents):
-
-```bash
-# Run from the directory containing both Tcas/ and infra/
-cd Tcas/migrations/icTriCast-phenotypes
-
-./sync-phenotypes-to-gene-ids.py \
-  --infra-dir ../../../infra \
-  --mapping iB_TC_icTriCast1.1.txt.gz \
-  --apply
-```
+The script prints the summary and asks for confirmation before writing. The
+default answer is No.
 
 The script reads `EMOBASE_ES_INDEX_PREFIX` from the species `.env` and
 `ELASTICSEARCH_HOST_PORT` from `--infra-dir/.env`. The default index is
 `<prefix>-phenotypeservice-phenotypegroups`.
 
-Useful overrides: `--es`, `--prefix`, `--index`, `--source-ndjson`,
-`--report`. If the checkout has no `.env`, pass `--prefix tcas`.
+Options:
+
+| Option | Description |
+| --- | --- |
+| `--dry-run` | Print the summary and exit without asking or writing. |
+| `--apply` | Write without asking for confirmation. Use for automation only. |
+| `--infra-dir` | emobase-infra checkout; reads `ELASTICSEARCH_HOST_PORT` from its `.env`. |
+| `--es` | Explicit Elasticsearch URL. |
+| `--prefix` | Index prefix. Use `--prefix tcas` if the checkout has no `.env`. |
+| `--index` | Explicit index name. |
+| `--source-ndjson` | Read source documents from NDJSON instead of Elasticsearch. |
+| `--report` | Write a JSON report. |
 
 ## Verify
 

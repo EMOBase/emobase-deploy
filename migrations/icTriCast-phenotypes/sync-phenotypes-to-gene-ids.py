@@ -36,7 +36,8 @@ Dry-run, reading the source documents from Elasticsearch::
 
     ./sync-phenotypes-to-gene-ids.py \
       --infra-dir ../../../infra \
-      --mapping iB_TC_icTriCast1.1.txt.gz
+      --mapping iB_TC_icTriCast1.1.txt.gz \
+      --dry-run
 
 Dry-run without scrolling the source documents from Elasticsearch, using the
 NDJSON the phenotypeservice loads (Elasticsearch is still used for the target
@@ -45,9 +46,16 @@ merge preview)::
     ./sync-phenotypes-to-gene-ids.py \
       --es http://127.0.0.1:9202 \
       --source-ndjson /path/to/iBeetle_grouped_phenotypes.ndjson \
+      --mapping iB_TC_icTriCast1.1.txt.gz \
+      --dry-run
+
+Write after confirmation::
+
+    ./sync-phenotypes-to-gene-ids.py \
+      --infra-dir ../../../infra \
       --mapping iB_TC_icTriCast1.1.txt.gz
 
-Write the new documents::
+Write without confirmation (automation)::
 
     ./sync-phenotypes-to-gene-ids.py \
       --infra-dir ../../../infra \
@@ -494,7 +502,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Copy iBeetle phenotype groups from old gene IDs to new gene IDs. "
-            "Dry-run by default; use --apply to write."
+            "Writes after confirmation by default; use --dry-run to preview "
+            "or --apply to skip confirmation."
         )
     )
     parser.add_argument(
@@ -537,9 +546,17 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print the summary and exit without writing.",
+    )
+    parser.add_argument(
         "--apply",
         action="store_true",
-        help="Write the new documents. Without this flag the script only reports.",
+        help=(
+            "Write without asking for confirmation. "
+            "Use this for automation only."
+        ),
     )
     parser.add_argument(
         "--report",
@@ -565,10 +582,19 @@ def main() -> int:
         help=f"Bulk write chunk size (default: {DEFAULT_BULK_SIZE}).",
     )
     args = parser.parse_args()
+    if args.apply and args.dry_run:
+        fail("--apply and --dry-run are mutually exclusive")
+    if not args.dry_run and not args.apply and not sys.stdin.isatty():
+        fail(
+            "Non-interactive session. "
+            "Use --apply to write or --dry-run to preview."
+        )
     if args.page_size <= 0:
         fail("--page-size must be greater than zero")
     if args.bulk_size <= 0:
         fail("--bulk-size must be greater than zero")
+
+    write = not args.dry_run
 
     script_dir = Path(__file__).resolve().parent
 
@@ -638,7 +664,7 @@ def main() -> int:
         info(f"source documents: {args.source_ndjson} (offline)")
     else:
         info("source documents: Elasticsearch scroll")
-    info("mode: " + ("APPLY" if args.apply else "DRY RUN"))
+    info("mode: " + ("APPLY" if write else "DRY RUN"))
 
     es = Elasticsearch(es_url)
 
@@ -680,7 +706,7 @@ def main() -> int:
         "mappingFile": str(args.mapping),
         "index": index,
         "elasticsearch": es_url,
-        "mode": "apply" if args.apply else "dry-run",
+        "mode": "apply" if write else "dry-run",
         "source": str(args.source_ndjson) if args.source_ndjson else "elasticsearch",
         "mappingRows": len(mapping),
         "duplicateMappingRows": duplicate_rows,
@@ -765,13 +791,25 @@ def main() -> int:
         )
         info(f"report written: {args.report}")
 
-    if not args.apply:
-        info("dry run only; no documents were written (use --apply)")
+    if not write:
+        info("dry run only; no documents were written")
         return 0
 
     if not documents:
         info("nothing to write")
         return 0
+
+    if not args.apply:
+        print()
+        print(f"About to write {len(documents)} documents to {index}.")
+        try:
+            answer = input("Continue? [y/N] ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            answer = ""
+        if answer not in ("y", "yes"):
+            info("cancelled; no documents were written")
+            return 0
 
     errors = write_documents(es, index, documents, args.bulk_size)
     if errors:
