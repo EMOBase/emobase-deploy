@@ -159,8 +159,8 @@ MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
 DIRECTUS_ADMIN_EMAIL=${DIRECTUS_ADMIN_EMAIL}
 DIRECTUS_ADMIN_PASSWORD=${DIRECTUS_ADMIN_PASSWORD}
 
-# Seed Keycloak user created on the portal. The password may be temporary and
-# must be changed on first login.
+# Seed Keycloak user created on the portal. The password is permanent and kept
+# for support access; treat it as a secret.
 COCO_USERNAME=${COCO_USERNAME}
 COCO_PASSWORD=${COCO_PASSWORD}
 EOF
