@@ -55,8 +55,6 @@ Create the realm and client on the portal first, then pass the result:
   --coco-password '<seed password>'
 ```
 
-The `coco` seed password is permanent; keep it secret.
-
 The client must allow this species origin (`https://<species>/*`) and web
 origin. On the portal host, `init.sh` derives `KEYCLOAK_INTERNAL_URL` from the
 sibling portal's `HTTP_PORT` as
