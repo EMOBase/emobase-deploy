@@ -4,3 +4,4 @@ compose.override.yml
 es_bk
 .env
 *.swp
+directus/extensions/*/node_modules/

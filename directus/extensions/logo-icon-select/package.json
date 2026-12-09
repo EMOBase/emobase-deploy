@@ -1,0 +1,25 @@
+{
+	"name": "directus-extension-logo-icon-select",
+	"version": "1.0.0",
+	"description": "Pick an animal or species icon for the EMOBase logo",
+	"keywords": [
+		"directus",
+		"directus-extension",
+		"directus-custom-interface"
+	],
+	"type": "module",
+	"directus:extension": {
+		"type": "interface",
+		"path": "dist/index.js",
+		"source": "src/index.ts",
+		"host": "^11.0.0"
+	},
+	"scripts": {
+		"build": "directus-extension build",
+		"dev": "directus-extension build -w --no-minify"
+	},
+	"devDependencies": {
+		"@directus/extensions-sdk": "11.0.10",
+		"vue": "^3.4.27"
+	}
+}

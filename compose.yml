@@ -228,6 +228,7 @@ services:
     environment: *directus-environment
     volumes:
       - directus-data:/directus/uploads
+      - ./directus/extensions:/directus/extensions
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:

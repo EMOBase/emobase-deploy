@@ -1129,6 +1129,48 @@ fields:
       has_auto_increment: false
       foreign_key_table: directus_files
       foreign_key_column: id
+  - collection: logo
+    field: icon
+    type: string
+    meta:
+      collection: logo
+      conditions: null
+      display: null
+      display_options: null
+      field: icon
+      group: null
+      hidden: false
+      interface: logo-icon-select
+      note: Used when no logo image is uploaded.
+      options: null
+      readonly: false
+      required: false
+      searchable: true
+      sort: 3
+      special: null
+      translations:
+        - language: en-US
+          translation: Fallback Icon
+      validation: null
+      validation_message: null
+      width: full
+    schema:
+      name: icon
+      table: logo
+      data_type: varchar
+      default_value: pest_control
+      max_length: 255
+      numeric_precision: null
+      numeric_scale: null
+      is_nullable: true
+      is_unique: false
+      is_indexed: false
+      is_primary_key: false
+      is_generated: false
+      generation_expression: null
+      has_auto_increment: false
+      foreign_key_table: null
+      foreign_key_column: null
   - collection: resource_sections
     field: id
     type: integer
