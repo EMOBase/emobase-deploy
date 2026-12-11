@@ -563,7 +563,7 @@ cmd_init() {
 
   ask TCAS_URL "Final Tcas URL" "${cfg_tcas:-$old_public}" valid_url \
     "Enter an http(s) URL"
-  ask PORTAL_URL "Portal URL" "$cfg_portal" valid_url "Enter an http(s) URL"
+  ask PORTAL_URL "Portal URL" "${cfg_portal:-https://emobase.uni-goettingen.de/}" valid_url "Enter an http(s) URL"
   ask KEYCLOAK_PUBLIC_URL "Final Keycloak URL" \
     "${cfg_kc:-${PORTAL_URL%/}/keycloak}" valid_url "Enter an http(s) URL"
   TCAS_URL=$(trim_url "$TCAS_URL")

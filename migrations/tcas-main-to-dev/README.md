@@ -88,8 +88,8 @@ the old stack, and Step 3 fills them.
 | `NEW_WORKSPACE` | parent of this checkout | New parent directory for `Tcas/` and `infra/` |
 | `BACKUP_DIR` | `<NEW_WORKSPACE>/backup` | Dumps and snapshots; outside both checkouts |
 | `TCAS_URL` | old `PUBLIC_SERVER` | Final public species URL |
+| `PORTAL_URL` | `https://emobase.uni-goettingen.de/` | Multi-species portal origin |
 | `KEYCLOAK_PUBLIC_URL` | `<PORTAL_URL>/keycloak` | Portal Keycloak base URL |
-| `PORTAL_URL` | required | Multi-species portal origin |
 | `NEW_HTTP_PORT` | `9092` | New species host port |
 | `NEW_ES_PORT` | `9204` | New infra Elasticsearch host port |
 | `NEW_PROJECT` | `tcas` | Compose project; must differ from the old one |

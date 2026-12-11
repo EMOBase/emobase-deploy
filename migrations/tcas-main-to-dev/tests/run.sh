@@ -370,6 +370,13 @@ OLD_SPECIES_DIR="$TMP/old" NEW_WORKSPACE="$TMP/init-workspace" \
 contains "$(cat "$url_cfg")" "TCAS_URL=https://old.test"
 contains "$(cat "$url_cfg")" "KEYCLOAK_PUBLIC_URL=https://portal.init/keycloak"
 
+pass "init defaults the Portal URL"
+portal_cfg="$TMP/init-portal.env"
+PORTAL_URL= OLD_SPECIES_DIR="$TMP/old" NEW_WORKSPACE="$TMP/init-workspace" \
+  bash "$SCRIPT" --config "$portal_cfg" init --yes >/dev/null 2>&1
+contains "$(cat "$portal_cfg")" "PORTAL_URL=https://emobase.uni-goettingen.de"
+contains "$(cat "$portal_cfg")" "KEYCLOAK_PUBLIC_URL=https://emobase.uni-goettingen.de/keycloak"
+
 pass "init does not overwrite without --force"
 if OLD_SPECIES_DIR="$TMP/old" NEW_WORKSPACE="$TMP/init-workspace" \
   TCAS_URL="https://other.init" PORTAL_URL="https://portal.init" \
