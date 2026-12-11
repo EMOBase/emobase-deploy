@@ -27,7 +27,8 @@ Usage: ./migrate.sh [options] <command>
 Commands:
   init            ask for paths and URLs and write migration.env
   check           validate config, paths, commands and portal release
-  prepare         write config and clone emobase-infra (no data copy, no containers)
+  prepare         write config and clone emobase-infra (requires check first;
+                  no data copy, no containers)
   transfer        copy all data while the old site stays live
   verify          check the new stack on NEW_HTTP_PORT and the portal Keycloak
   finish          move the new stack to the old HTTP port, stop the old stack
@@ -1229,7 +1230,11 @@ start_new() {
 
 cmd_prepare() {
   load_context
-  cmd_check
+  # `check` is the mandatory preflight (README Step 4); prepare does not re-run
+  # it. Only the config-derived image guard remains, so prepare never writes a
+  # nonsense .env when the layout/mode combination is impossible.
+  [[ "$IMAGE_ACTION" != "invalid" ]] || die \
+    "invalid image layout/action for $OLD_IMAGE_PATH (IMAGE_MODE=$IMAGE_MODE); run ./migrate.sh check for details"
   run mkdir -p "$BACKUP_DIR"
   clone_repos
   prepare_es_backup_dir

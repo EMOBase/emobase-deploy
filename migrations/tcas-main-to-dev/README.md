@@ -165,7 +165,10 @@ Then print the planned commands:
 ./migrate.sh --dry-run prepare
 ```
 
-Do not run `prepare` if `check` fails. Fix the config and rerun.
+Do not run `prepare` if `check` fails. Fix the config and rerun `check`.
+`prepare` does not re-run it, so this step is the gate. The `--dry-run prepare`
+above is therefore a pure preview: it prints the planned commands without
+contacting the portal or Keycloak.
 
 ### Dry-run safety
 
@@ -179,8 +182,9 @@ them. It never stops a container or writes to the old checkout.
 ./migrate.sh prepare
 ```
 
-This phase neither copies data nor starts a container. It only prepares the
-checkouts and configuration:
+Requires a passing Step 4 `check`; `prepare` assumes it passed and does not
+re-run it. This phase neither copies data nor starts a container. It only
+prepares the checkouts and configuration:
 
 1. Clones `emobase-infra`.
 2. Writes `infra/.env` with the old MySQL root password, the network and the ES

@@ -462,6 +462,8 @@ pass "dry-run prepare does not copy data"
 reset_mock_log
 out=$(run "dry-run prepare" --dry-run prepare)
 contains "$out" "would write"
+not_contains "$out" "check passed"
+not_contains "$out" "checking portal release"
 not_contains "$out" "rsync -a $TMP/external/tcas5"
 ! mock_has_mutations || fail "dry-run prepare executed a mutating command"
 ! grep -Fq "chown -R 1000:0 /es-bk" "$MOCK_LOG" \
@@ -567,6 +569,7 @@ pass "prepare writes the expected env without data"
 reset_mock_log
 rm -f "$TMP/new/Tcas/.env"
 out=$(run prepare --yes prepare)
+not_contains "$out" "check passed"
 envfile="$TMP/new/Tcas/.env"
 [[ -f "$envfile" ]] || fail "prepare did not write .env"
 contains "$(cat "$envfile")" "COMPOSE_PROJECT_NAME=tcastest"
@@ -732,6 +735,21 @@ if out=$(bash "$SCRIPT" --config "$TMP/uid-check.env" check 2>&1); then
   fail "check accepted community-data not writable by the container UID"
 fi
 contains "$out" "not writable by 9999:9999"
+
+pass "prepare refuses an invalid image layout/mode combination"
+mkdir -p "$TMP/old-real/images/community-data"
+cp "$TMP/old/.env" "$TMP/old-real/.env"
+sed \
+  -e "s#^OLD_SPECIES_DIR=.*#OLD_SPECIES_DIR=$TMP/old-real#" \
+  -e "s#^NEW_WORKSPACE=.*#NEW_WORKSPACE=$TMP/new-real#" \
+  -e "s#^BACKUP_DIR=.*#BACKUP_DIR=$TMP/new-real/backup#" \
+  -e "s#^IMAGE_MODE=.*#IMAGE_MODE=mount#" \
+  "$TMP/migration.env" > "$TMP/migration-real-mount.env"
+if out=$(bash "$SCRIPT" --config "$TMP/migration-real-mount.env" --yes prepare 2>&1); then
+  fail "prepare accepted IMAGE_MODE=mount with a real-files image directory"
+fi
+contains "$out" "invalid image layout/action"
+[[ ! -e "$TMP/new-real/Tcas/.env" ]] || fail "prepare wrote .env for an invalid image layout/mode"
 
 pass "mount mode preserves symlinks and writes compose.media.yml"
 reset_mock_log
