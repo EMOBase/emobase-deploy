@@ -118,9 +118,7 @@ The realm and client default to `emobase-tcas` and `emobase-tcas-client`; pass
 `--realm` and `--client-id` if the portal uses different names. The seed user
 defaults to `coco`.
 
-It reports the existing realm, client and user before changing anything. If the
-user exists, decline the password reset unless you need a new one. When resetting,
-type a new password or leave it empty to generate one.
+It reports the existing realm, client and user before changing anything.
 
 Copy the printed block into `migration.env` before `check`:
 
@@ -133,8 +131,7 @@ COCO_USERNAME=...
 COCO_PASSWORD=...
 ```
 
-The keys match, so replace the corresponding lines. If you declined the reset,
-`COCO_PASSWORD=********`; keep the value already in `migration.env`.
+The keys match, so replace the corresponding lines.
 
 The migration uses only the portal Keycloak; the old Tcas Keycloak is not read,
 copied or restarted.
