@@ -103,6 +103,9 @@ services:
       - EMBEDDING=true
       - "URLS=[
         { url: '${PORTAL_SERVER}/api/genomicsservice/v1/docs/openapi.yaml', name: 'Genomics Service' },
+        { url: '$PUBLIC_SERVER/ibb/api/phenotypeservice/v1/q/openapi/', name: 'Phenotype Service' },
+        { url: '$PUBLIC_SERVER/ibb/api/publicationservice/v1/q/openapi/', name: 'Publication Service' },
+        { url: '$PUBLIC_SERVER/ibb/api/goannotationservice/v1/q/openapi/', name: 'GO Annotation Service' },
         { url: '$PUBLIC_SERVER/ibb/api/ontologyservice/v1/q/openapi/', name: 'Ontology Service' }
         ]" 
 

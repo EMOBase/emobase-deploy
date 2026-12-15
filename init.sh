@@ -407,10 +407,9 @@ fi
 species_slug=$(printf '%s' "$MAIN_SPECIES" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_')
 species_slug="${species_slug:-species}"
 
-# Tcas has its own Compose overlay for OBA, Ontoscope and the extended
-# Swagger UI. Keep the base file first; the overlay only adds to it. Recording
-# the files in .env makes plain `docker compose` commands and the emobase CLI
-# use them too.
+# Tcas has its own Compose overlay for OBA and Ontoscope. Keep the base file
+# first; the overlay only adds to it. Recording the files in .env makes plain
+# `docker compose` commands and the emobase CLI use them too.
 COMPOSE_FILES="compose.yml"
 if [[ -f "compose.${species_slug}.yml" ]]; then
   COMPOSE_FILES="${COMPOSE_FILES}:compose.${species_slug}.yml"
